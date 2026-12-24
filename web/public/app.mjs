@@ -1,0 +1,205 @@
+import {library,ids,timeLabel,parts,duration,resultText} from './library.mjs';
+import {icon,illustration,arrow,timer,stack} from './art.mjs';
+import {$,post,date,visit,share,site,toast} from './api.mjs';
+import {play} from './game.mjs';
+import {drawProfile} from './profile.mjs';
+
+const main=$('#main'),dialog=$('#dialog');
+const route=()=>location.hash.slice(1).split('/');
+const edition=n=>'Daily № '+String(n).padStart(3,'0');
+const detail=id=>`<div class="meta"><span>${timer}${timeLabel(id)}</span><span>${stack}${parts(id)}</span></div>`;
+const button=(id,action,label)=>`<button class="primary" data-action="${action}" data-id="${id}">${label} ${arrow}</button>`;
+const message=e=>toast(e.status?e.message:'Check your connection and try again.');
+let state,delta=0,active,starting=false,screen=0,resetting=false;
+
+function openDialog(title,html){
+  dialog.innerHTML=`<button class="close" aria-label="Close" data-action="close">×</button><h2 id="dialog-title">${title}</h2>${html}`;
+  dialog.showModal();
+}
+function explain(id,daily){
+  const x=library[id];
+  openDialog(x.title,`${detail(id)}<p>${x.intro}</p><p>${x.rules}</p><p class="muted">${x.score}</p>
+    <div class="actions">${daily?dailyButton():button(id,'practice','Start practice')}
+      <a class="plain" href="#science/${id}">Research ↗</a></div>`);
+}
+function help(){
+  openDialog('About Baseline',`<p>One mental challenge a day, shared by everyone. Seven different exercises appear in a shuffled order each week. You get one scored attempt per day. A new challenge arrives at midnight UTC.</p>
+    <p>Try any exercise in <a href="#practice">Practice</a> without changing your scores. See your daily results in <a href="#profile">Profile</a>, or read about the original experiments in <a href="#science">Science</a>.</p>
+    <p class="muted">A random key in this browser connects you to your scores. Clearing site data loses access. We store responses, timings, visits, referral source and approximate region. Profile sharing is optional.</p>`);
+}
+const expired=()=>state.game&&!state.game.result&&Date.now()+delta-state.game.start>duration(state.game.exercise)+600000;
+function dailyButton(){
+  const id=state.today.exercise;
+  if(expired())return button(id,'practice','Try in practice');
+  if(state.game?.result)return button(id,'result','See result');
+  return button(id,'daily',state.game?'Resume challenge':'Start challenge');
+}
+function home(){
+  const {today,days,game}=state;
+  const id=today.exercise,x=library[id];
+  const heading=x.title.replace(' ',' <br>');
+  const played=game?.result?.valid;
+  const range=date(days[0].day)+' – '+date(days[6].day);
+  main.innerHTML=`<section class="hero">
+    <div class="lead">
+      <div class="eyebrow"><span class="live"></span> ${edition(today.number)} <i></i> ${date(today.day,{weekday:'short',month:'short',day:'numeric'})}</div>
+      <h1 class="${id}">${heading}</h1>
+      <p>${expired()?'Today’s attempt has expired. Practice anytime.':played?'You scored '+resultText(game.result)+' today.':x.goal}</p>
+      ${detail(id)}
+      <div class="actions">${dailyButton()}<button class="plain" data-action="how" data-id="${id}">How to play</button></div>
+    </div>
+    <div class="art">${illustration(id)}</div>
+  </section>
+  <section class="week">
+    <div class="row"><h2>This week</h2><span class="mono">${range}</span></div>
+    <div class="days">${days.map(d=>{
+      const current=d.day===today.day,scored=state.records.some(r=>r.day===d.day);
+      return `<button class="day ${current?'current':''}" data-action="${current?'how':'info'}" data-id="${d.exercise}">
+        <span class="mono">${current?'Today':date(d.day,{weekday:'short'})}${scored?' ✓':''}</span>${icon(d.exercise)}
+        <strong>${library[d.exercise].short}</strong></button>`;
+    }).join('')}</div>
+  </section>`;
+}
+function catalog(){
+  main.innerHTML=`<section class="page"><h1>Practice</h1><p>Play as often as you like. Practice rounds stay out of your daily profile.</p>
+    <div class="list">${ids.map(id=>`<button class="entry" data-id="${id}" data-action="info">
+      ${icon(id)}<div><h3>${library[id].title}</h3><span>${library[id].domain}</span></div>
+      <small>${timeLabel(id)}</small>${arrow}</button>`).join('')}</div></section>`;
+}
+function science(selected){
+  const list=ids.includes(selected)?[selected,...ids.filter(id=>id!==selected)]:ids;
+  main.innerHTML=`<section class="page"><h1>The science</h1>
+    <p>These games adapt tasks used in cognitive research. The papers describe the original experiments and related studies. These short web versions haven’t been clinically validated.</p>
+    <p>Repeated play, language, screen size and distractions can change your score. Compare the same exercise over time on the same device.</p>
+    <div class="list">${list.map(id=>{
+      const x=library[id];
+      return `<details ${id===selected?'open':''}><summary class="entry">${icon(id)}<div><h3>${x.title}</h3><span>${x.domain}</span></div><b>+</b></summary>
+        <div class="research"><p>${x.method}</p><h4>How it works · ${timeLabel(id)}</h4><p>${x.intro} ${x.rules}</p>
+          <h4>Scoring</h4><p>${x.score}</p><h4>Research papers</h4>
+          ${x.sources.map(([title,url])=>`<a href="${url}" rel="noopener noreferrer" target="_blank">${title} ↗</a>`).join('')}
+          <button class="plain" data-action="info" data-id="${id}">Try in practice →</button>
+        </div></details>`;
+    }).join('')}</div></section>`;
+}
+function result(game){
+  const {exercise:id,mode,result:r}=game;
+  const daily=mode==='daily',x=library[id];
+  const summary=!r.valid?'This attempt won’t count toward your profile.':
+    id==='rotation'?`${r.attempted} answered${r.median?' · '+(r.median/1000).toFixed(2)+'s median correct time':''}`:
+    id==='words'?`${r.correct} solved · ${20-r.correct} remaining`:
+    id==='tracking'?`${r.correct} targets found in 6 rounds`:
+    ['memory','pictures'].includes(id)?`${r.hits} matches caught · ${r.falseAlarms} false alarms`:
+    `${r.correct} correct · ${r.wrong} wrong · ${r.accuracy}% accuracy`;
+  main.innerHTML=`<section class="center results">
+    <div class="eyebrow">${daily?date(game.day)+' · Daily challenge':'Practice round'}</div>${icon(id)}
+    <h2>${x.title}</h2><h1>${resultText(r)}</h1>
+    <p>${summary}${id==='symbols'&&r.median?' · '+(r.median/1000).toFixed(2)+'s median correct time':''}</p>
+    ${r.valid&&['words','rotation'].includes(id)?`<div class="flags">${r.flags.map(f=>`<i class="${f?'hit':''}"></i>`).join('')}</div>`:''}
+    <p class="muted">${x.score}</p>
+    <div class="actions">${daily&&r.valid?button(id,'share','Share result'):button(id,'practice','Practice again')}
+      <button class="plain" data-action="back">${daily?'My profile':'All exercises'}</button></div>
+    </section>`;
+  $('#main [data-action="back"]').onclick=()=>navigate(daily?'profile':'practice');
+  const shareButton=$('#main [data-action="share"]');
+  if(shareButton)shareButton.onclick=()=>{
+    const grid=['rotation','words'].includes(id)?'\n'+r.flags.map((f,i)=>(i&&i%(r.flags.length/4)===0?'\n':'')+(f?'🟧':'⬜')).join(''):'';
+    const number=state.days.find(d=>d.day===game.day)?.number;
+    share(`Baseline · ${number?edition(number):date(game.day)}\n${x.title} · ${resultText(r)}${grid}\n${site}`);
+  };
+}
+function navigate(page){
+  if(location.hash==='#'+page)render();
+  else location.hash=page;
+}
+function clear(){
+  screen++;
+  active?.();
+  active=null;
+  document.body.classList.remove('playing');
+  if(dialog.open)dialog.close();
+  window.scrollTo(0,0);
+}
+function render(){
+  clear();
+  const [name,key]=route();
+  const page=['practice','profile','science','compare'].includes(name)?name:'today';
+  for(const a of document.querySelectorAll('nav a')){
+    if(a.hash==='#'+(page==='compare'?'profile':page))a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+  }
+  if(page==='science')return science(key);
+  if(page==='practice')return catalog();
+  if(!state)return;
+  if(page==='profile'||page==='compare'){
+    active=drawProfile(state,page==='compare'?key:null);
+  }else home();
+}
+async function reload(first=false){
+  const data=await post('home',first?visit(route()[0]||'today'):{});
+  state=data;
+  delta=data.now-Date.now();
+  updateClock();
+}
+function updateClock(){
+  if(!state)return;
+  const left=Date.parse(state.today.day)+86400000-Date.now()-delta;
+  $('#reset').textContent=new Date(Math.max(0,left)).toISOString().slice(11,19);
+  if(left<=0&&!resetting&&!document.body.classList.contains('playing')){
+    resetting=true;
+    reload().then(render).catch(message).finally(()=>setTimeout(()=>resetting=false,30000));
+  }
+}
+async function start(mode,exercise){
+  if(starting)return;
+  starting=true;
+  const version=screen;
+  if(dialog.open)dialog.close();
+  try{
+    if(!state)await reload();
+    const data=await post('start',{mode,exercise,day:state.today.day});
+    if(mode==='daily')state.game=data.game;
+    if(screen!==version)return;
+    clear();
+    const current=screen;
+    if(data.game.result)return result(data.game);
+    document.body.classList.add('playing');
+    main.focus();
+    active=play(data,game=>{
+      if(screen!==current)return;
+      clear();
+      if(mode==='daily'){
+        state.game=game;
+        if(game.result.valid&&!state.records.some(r=>r.day===game.day))
+          state.records.unshift({exercise:game.exercise,day:game.day,version:1,score:game.result.score,accuracy:game.result.accuracy,rank:null});
+      }
+      result(game);
+    },render);
+  }catch(e){message(e)}
+  finally{starting=false}
+}
+
+document.addEventListener('click',e=>{
+  const target=e.target.closest('[data-action],a');
+  if(!target)return;
+  if(target.hash&&target.hash===location.hash&&target.getAttribute('href').startsWith('#'))render();
+  const {action,id}=target.dataset;
+  if(action==='how'||action==='info')explain(id,action==='how');
+  if(action==='daily'||action==='practice')start(action,id);
+  if(action==='help')help();
+  if(action==='close')dialog.close();
+  if(action==='result'){clear();result(state.game)}
+});
+window.addEventListener('hashchange',render);
+setInterval(updateClock,1000);
+async function init(){
+  try{
+    await reload(true);
+    render();
+    if((!location.hash||location.hash==='#today')&&state.game&&!state.game.result&&!expired())start('daily',state.today.exercise);
+  }catch(e){
+    main.innerHTML='<section class="center"><h2>Couldn’t load today’s challenge</h2><button class="primary">Try again</button></section>';
+    $('main button').onclick=init;
+    message(e);
+  }
+}
+init();

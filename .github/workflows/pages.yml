@@ -1,0 +1,45 @@
+name: Publish daily game
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: baseline-pages
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - name: Check the Worker accepts the Pages origin
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors -X OPTIONS \
+            -H 'Origin: https://emh.io' -D headers.txt -o /dev/null \
+            https://baseline-daily.emh.workers.dev/api/home
+          grep -iq '^access-control-allow-origin: https://emh.io' headers.txt
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/public
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy

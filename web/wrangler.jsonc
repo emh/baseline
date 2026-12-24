@@ -1,0 +1,41 @@
+{
+  "name": "baseline-daily",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-08-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "baseline-daily",
+      "database_id": "391bb645-35e2-4648-88b4-05ec442dde3b",
+      "migrations_dir": "server/migrations"
+    }
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "ratelimits": [
+    {"name":"RATE_LIMITER","namespace_id":"1047","simple":{"limit":180,"period":60}}
+  ],
+  "vars": {
+    "FRONTEND_ORIGIN": "https://emh.io"
+  },
+  "env": {
+    "local": {
+      "vars": {"FRONTEND_ORIGIN": ""},
+      "ratelimits": [],
+      "assets": {
+        "directory": "./public",
+        "run_worker_first": [
+          "/api/*"
+        ]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "baseline-daily",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "server/migrations"
+        }
+      ]
+    }
+  }
+}

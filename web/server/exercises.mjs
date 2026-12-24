@@ -1,0 +1,124 @@
+import {random,shuffle,range} from '../public/model.mjs';
+import {ids} from '../public/library.mjs';
+import {words} from './words.mjs';
+
+export const DAY=86400000;
+export const utc=ms=>new Date(ms).toISOString().slice(0,10);
+const launch=Date.parse('2026-12-21');
+function week(n){
+  return n===0 ? ['pictures','words','memory','rotation','tracking','math','symbols']
+    : shuffle(ids,random('baseline-week-'+n));
+}
+export function calendar(day){
+  const offset=(Date.parse(day)-launch)/DAY;
+  const n=Math.floor(offset/7), monday=launch+n*7*DAY;
+  const order=week(n);
+  // Only the first two positions change, keeping the previous week's last slot stable.
+  if(order[0]===week(n-1).at(-1)) [order[0],order[1]]=[order[1],order[0]];
+  const days=order.map((exercise,i)=>({exercise,day:utc(monday+i*DAY),number:7*n+i+1}));
+  return {today:days[offset-7*n],days};
+}
+
+function normalize(cells) {
+  const minX=Math.min(...cells.map(p=>p[0])),minY=Math.min(...cells.map(p=>p[1]));
+  return cells.map(([x,y])=>[x-minX,y-minY]).sort(([x,y],[a,b])=>x-a||y-b);
+}
+function rotations(cells) {
+  const signatures=[];
+  for(let i=0;i<4;i++){
+    signatures.push(JSON.stringify(normalize(cells)));
+    cells=cells.map(([x,y])=>[-y,x]);
+  }
+  return signatures;
+}
+export const mirrored=cells=>cells.map(([x,y])=>[-x,y]);
+export const signature=cells=>rotations(cells).sort()[0];
+function makeShape(rand,used) {
+  for(let attempt=0;attempt<1000;attempt++){
+    const cells=[[0,0]];
+    while(cells.length<7){
+      const [x,y]=cells[rand(cells.length)], [dx,dy]=[[0,1],[1,0],[-1,0],[0,-1]][rand(4)];
+      if(!cells.some(([a,b])=>a===x+dx&&b===y+dy))cells.push([x+dx,y+dy]);
+    }
+    const normalized=normalize(cells);
+    if(normalized.some(([x,y])=>x>=5||y>=5))continue;
+    const a=signature(cells),b=signature(mirrored(cells));
+    if(a===b || used.has(a)||used.has(b)||new Set(rotations(cells)).size<4)continue;
+    used.add(a);used.add(b);
+    return normalized;
+  }
+  throw Error('No shape available');
+}
+
+const dictionary=shuffle(words,random('anagrams-v1'));
+export function createSet(id,seed,day){
+  const rand=random(seed), pick=a=>a[rand(a.length)];
+  switch(id){
+    case 'rotation': {
+      const used=new Set();
+      return shuffle(range(24),rand).map(i=>({
+        shape:makeShape(rand,used),base:rand(8)*45,angle:(1+Math.floor(i/6))*45,flip:i%2
+      }));
+    }
+    case 'words': {
+      const week=Math.floor((Date.parse(day)-launch)/(DAY*7));
+      const offset=day ? ((week*20)%dictionary.length+dictionary.length)%dictionary.length : rand(dictionary.length);
+      return shuffle(range(20),rand).map(i=>{
+        const word=dictionary[(offset+i)%dictionary.length];
+        let scramble;
+        do scramble=shuffle(word,rand).join('');while(scramble===word);
+        return {scramble,word};
+      });
+    }
+    case 'math': {
+      const seen=new Set();
+      return shuffle(range(96),rand).map(i=>{
+        const distance=[1,-1,10,-10][Math.floor(i/2)%4];
+        let a,b;
+        do{
+          a=32+rand(68); b=10+rand(a-21);
+        }while((a%10<b%10)!==(i>=24) || seen.has(a+'-'+b));
+        seen.add(a+'-'+b);
+        const options=[a-b,a-b+distance];
+        return {a,b,options:i%2?options.reverse():options};
+      });
+    }
+    case 'tracking':
+      return range(6).map(()=>({path:rand(2**31),targets:shuffle(range(12),rand).slice(0,5)}));
+    case 'memory': {
+      const targets=new Set(shuffle(range(60),rand).slice(0,15).map(i=>i+2));
+      const shapes=shuffle(range(14),rand).slice(0,8);
+      const items=[];
+      for(let i=0;i<62;i++){
+        items.push(targets.has(i)?items[i-2]:pick(shapes.filter(p=>p!==items[i-2])));
+      }
+      return items;
+    }
+    case 'symbols': {
+      const key=shuffle(range(6),rand),items=[];
+      for(let i=0;i<200;i++){
+        let block;
+        do block=shuffle(key,rand);while(block[0]===items.at(-1));
+        items.push(...block);
+      }
+      return {key,items};
+    }
+    case 'pictures': {
+      // Repeat gaps vary. Keep the same number of first sightings in every edition.
+      const pool=shuffle(range(225),rand).slice(0,25);
+      const items=[],pending=[];
+      while(items.length<50){
+        const eligible=pending.filter(v=>items.length-items.indexOf(v)>=3);
+        if(!pool.length||eligible.length&&(pending.length>=9||(pending.length>=4&&rand(2)))){
+          const v=pick(eligible);
+          pending.splice(pending.indexOf(v),1);
+          items.push(v);
+        }else{
+          const v=pool.pop();pending.push(v);items.push(v);
+        }
+      }
+      return items;
+    }
+  }
+  throw Error('Unknown exercise');
+}

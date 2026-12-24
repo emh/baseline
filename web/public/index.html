@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf9f5">
+<meta name="description" content="One short mental challenge every day. Play seven research-inspired exercises, track your scores and compare with friends.">
+<title>Baseline · Daily challenge</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header>
+  <div class="wrap mast">
+    <a href="#today" class="brand"><img src="./mark.svg" alt="">Baseline</a>
+    <nav aria-label="Main"><a href="#today">Today</a><a href="#practice">Practice</a><a href="#profile">Profile</a><a href="#science">Science</a></nav>
+    <button class="help" data-action="help" aria-label="About Baseline">?</button>
+  </div>
+</header>
+<main id="main" class="wrap" tabindex="-1"><p class="waiting">Loading today’s challenge…</p></main>
+<noscript>Turn on JavaScript to play Baseline.</noscript>
+<footer class="wrap"><span>New challenge in <b id="reset">…</b></span><button data-action="help">About Baseline</button></footer>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

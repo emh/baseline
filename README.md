@@ -1,4 +1,8 @@
-# Baseline for iPhone
+# Baseline
+
+[Play the daily web challenge](https://emh.io/baseline/) or see [web setup and deployment](web/README.md). The daily game and iPhone training app keep separate histories.
+
+## Baseline for iPhone
 
 Baseline implements the Phase 1 measurement platform in [the PRD](docs/prd.md) as a native SwiftUI app. It targets iOS 18 and newer, uses Swift Charts and Foundation, and has no third-party dependencies or server.
 

@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createTestHarness,unstable_splitSqlQuery} from 'wrangler';
+import worker from '../server/worker.mjs';
+import {duration} from '../public/library.mjs';
+
+test('the Pages site has CORS access and other origins cannot submit',async()=>{
+  const env={FRONTEND_ORIGIN:'https://emh.io'};
+  const request=origin=>worker.fetch(new Request('https://game.example/api/home',{
+    method:'OPTIONS',headers:{Origin:origin}
+  }),env);
+  const res=await request(env.FRONTEND_ORIGIN);
+  assert.equal(res.status,204);
+  assert.equal(res.headers.get('Access-Control-Allow-Origin'),env.FRONTEND_ORIGIN);
+  assert.match(res.headers.get('Access-Control-Allow-Headers'),/Authorization/);
+  assert.equal((await request('https://example.org')).status,403);
+});
+
+test('D1 records one daily, separate practice, attributed visits and revocable snapshots',async t=>{
+  const server=createTestHarness({workers:[{configPath:'./wrangler.jsonc'}]});
+  t.after(()=>server.close());
+  await server.listen();
+  const {DB:db}=await server.getWorker().getEnv();
+  const sql=await readFile('server/migrations/0001_baseline.sql','utf8');
+  for(const query of unstable_splitSqlQuery(sql))await db.prepare(query).run();
+  const player=crypto.randomUUID(),other=crypto.randomUUID();
+  const send=(action,data={},key=player)=>server.fetch('/api/'+action,{
+    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(data)
+  });
+  const call=async(...args)=>{
+    const response=await send(...args);
+    const data=await response.json();
+    assert.equal(response.status,200,data.error);
+    return data;
+  };
+  const visit={visit:crypto.randomUUID(),page:'today',referrer:'https://example.net/path?name=private',source:'friends'};
+  const {today}=await call('home',visit);
+  await call('home',visit);
+  const stats=await db.prepare('SELECT COUNT(*) AS n,referrer_host,source,visitor_id FROM visits JOIN visit_attribution USING(visitor_id,visit_id)').first();
+  assert.equal(stats.n,1);
+  assert.equal(stats.referrer_host,'example.net');
+  assert.equal(stats.source,'friends');
+  assert.notEqual(stats.visitor_id,player);
+  assert.equal((await send('home',{},'bad-id')).status,401);
+  assert.equal((await send('start',{mode:'daily',day:'2000-01-01'})).status,409);
+  const params={mode:'daily',day:today.day};
+  const [a,b,c]=await Promise.all([call('start',params),call('start',params),call('start',params,other)]);
+  assert.deepEqual(a.game,b.game);
+  assert.deepEqual(a.game.items,c.game.items);
+  assert.notEqual(a.game.id,c.game.id);
+  const {id,exercise}=a.game;
+  const daily=(await db.prepare('SELECT items FROM editions WHERE day=?').bind(today.day).first()).items;
+  const data=JSON.parse(daily);
+  const answers={
+    rotation:{i:0,v:0,t:450},words:{i:0,v:data[0]?.word,t:500},memory:{i:2,v:1,t:4000},
+    pictures:{i:0,v:1,t:1000},symbols:{i:0,v:2,t:500},math:{i:0,v:0,t:400},tracking:{i:0,v:[1,2],t:7100}
+  };
+  const body={id,answers:[answers[exercise]]};
+  assert.equal((await send('finish',body,other)).status,404);
+  const elapse=(key,ms)=>db.prepare('UPDATE games SET start_ms=? WHERE id=?').bind(Date.now()-ms,key).run();
+  await elapse(id,duration(exercise));
+  assert.equal((await send('finish',{id,answers:[{i:-1,v:5,t:1}]})).status,400);
+  const result=await call('finish',body);
+  assert.equal(result.game.result.valid,true);
+  assert.deepEqual(await call('finish',{id,answers:[]}),result);
+  assert.equal((await call('start',params)).game.items,undefined);
+  assert.equal((await call('home')).records.length,1);
+  const practice=await call('start',{mode:'practice',exercise:'words'});
+  const practiceId=practice.game.id;
+  const scramble=practice.game.items[0];
+  assert.match(scramble,/^[a-z]{6}$/);
+  await elapse(practiceId,2000);
+  assert.equal((await call('check',{id:practiceId,i:0,word:scramble})).correct,false);
+  assert.equal((await call('finish',{id:practiceId,answers:[]})).game.result.valid,false);
+  const blank=await call('start',{mode:'practice',exercise:'pictures'});
+  await elapse(blank.game.id,5000);
+  assert.equal((await send('finish',{id:blank.game.id,answers:[]})).status,409);
+  const p=await call('start',{mode:'practice',exercise:'math'});
+  await elapse(p.game.id,2000);
+  await call('finish',{id:p.game.id,answers:[answers.math]});
+  const {records}=await call('home');
+  assert.equal(records.length,1);
+  assert.equal(records[0].rank,null);
+  assert.equal(await db.prepare('SELECT COUNT(*) FROM games WHERE completed_at IS NOT NULL').first('COUNT(*)'),2);
+  const first=await call('share');
+  assert.deepEqual((await call('compare',first,other)).records,records);
+  assert.deepEqual(Object.keys(records[0]).sort(),['accuracy','day','exercise','rank','score','version']);
+  const second=await call('share');
+  assert.notEqual(second.key,first.key);
+  assert.equal((await send('compare',first,other)).status,404);
+  await call('revoke');
+  assert.equal((await send('compare',second,other)).status,404);
+});

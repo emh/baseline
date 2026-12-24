@@ -1,0 +1,73 @@
+import {range} from './model.mjs';
+
+const orange='#ff582d',cream='#ffb485',ink='#1c1c19',paper='#fffdf7',blue='#7ca5fb',lime='#c4d973';
+const svg=(body,box='0 0 64 64')=>`<svg viewBox="${box}" aria-hidden="true" fill="none" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+const circle=(x,y,r,fill)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const block=(x,y,w,h,fill,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
+const path=(d,fill='none')=>`<path d="${d}" fill="${fill}"/>`;
+const word=(x,y,size,v)=>`<text x="${x}" y="${y}" fill="${ink}" stroke="none" font-family="Helvetica Neue, Arial, sans-serif" font-size="${size}" font-weight="700" text-anchor="middle">${v}</text>`;
+
+const stamp={
+  rotation:path('M32 4 57 18 57 46 32 60 7 46 7 18Z',orange)+path('M32 4 57 18 32 32 7 18Z',cream)+path('M32 32 57 18V46L32 60Z',ink)+path('M19.5 11 44.5 25 M44.5 11 19.5 25V53 M7 32 32 46'),
+  math:block(6,6,52,52,'#ffcc59',8)+path('M13 20H26M19.5 13.5V26.5 M38 20H51 M14 38L25 49M14 49L25 38 M38 40H51M38 47H51'),
+  tracking:path('M5 33Q31 2 56 30Q38 60 5 33Z',paper)+circle(31,31,12,lime)+circle(31,31,4,ink)+path('M43 12 46 6M51 17 57 12'),
+  words:`<g transform="rotate(-13 32 32)">${block(11,10,44,46,ink,5)+block(11,6,44,45,'#b8a5ff',5)+word(33,41,36,'A')}</g>`,
+  memory:`<g transform="rotate(-15 27 31)">${block(10,9,33,43,paper,5)}</g><g transform="rotate(11 36 32)">${block(20,11,33,43,blue,5)+path('M37 20 46 33 37 45 28 33Z',paper)}</g>`,
+  pictures:block(5,9,54,46,'#fb9fb6',4)+circle(19,23,6,paper)+path('M5 47 21 33 29 39 42 24 59 42V50Q59 55 54 55H10Q5 55 5 50Z',paper),
+  symbols:circle(18,18,12,'#8adac4')+path('M48 5 60 29H36Z',paper)+block(7,37,22,22,paper,1)+path('M48 34 61 47 48 60 35 47Z','#8adac4')
+};
+export const icon=id=>svg(stamp[id]);
+export const arrow=svg(path('M4 12H20M13 5L20 12 13 19'),'0 0 24 24');
+export const timer=svg(circle(12,12,9,'none')+path('M12 7V12L15 14'),'0 0 24 24');
+export const stack=svg(path('M2 8 12 3 22 8 12 13Z M2 12 12 17 22 12 M2 16 12 21 22 16'),'0 0 24 24');
+
+function sculpture(){
+  const coords=[[0,0,0],[1,0,0],[2,0,0],[2,0,1],[2,0,2],[3,0,2],[3,-1,2],[3,-1,3],[2,-1,3],[0,0,1],[0,1,1],[0,2,1],[0,2,2]];
+  return coords.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]).map(([x,y,z])=>`<g transform="translate(${208+(x-y)*46} ${224+(x+y)*26-z*52})">
+    ${path('M0 -52 46 -26 0 0 -46 -26Z',cream)}
+    ${path('M-46 -26 0 0 0 52 -46 26Z',orange)}
+    ${path('M0 0 46 -26 46 26 0 52Z','url(#hatch)')}</g>`).join('');
+}
+export function illustration(id){
+  const main=id==='rotation'?sculpture():`<g transform="translate(137 52) rotate(-9 128 128) scale(4)" stroke-width="1.1">${stamp[id]}</g>`;
+  return svg(`<defs>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(31)">
+      <rect width="5" height="5" fill="${orange}" stroke="none"/><path d="M1 0V5" stroke-width="2.9"/>
+    </pattern></defs>
+    <g stroke-width="1.5">${path('M45 72h14m-7-7v14 M465 320h14m-7-7v14 M395 27h14m-7-7v14 M100 338h14m-7-7v14')}</g>
+    <g transform="rotate(-15 263 185)">
+      <ellipse cx="263" cy="185" rx="238" ry="90" stroke-dasharray="5 8" stroke-width="1.7"/>
+    </g>
+    ${main}
+    <g transform="rotate(-15 263 185)">${path('M25 185 A238 90 0 0 0 435 247 M501 185 A238 90 0 0 0 416 116')}
+      ${path('M433 247 416 244 422 258Z M416 116 433 113 429 127Z',ink)}
+    </g>
+    ${id==='rotation'?'<text x="455" y="231" font-family="monospace" font-size="17" fill="#191919" stroke="none">90°</text>':''}`,'0 0 526 368');
+}
+
+export function shape({shape,base,angle,flip},right){
+  const [x,y]=[0,1].map(axis=>-14*(1+Math.max(...shape.map(p=>p[axis]))));
+  return svg(`<g transform="rotate(${base+(right?angle:0)}) scale(${right&&flip?-1:1} 1) translate(${x} ${y})">${
+    shape.map(([a,b])=>block(28*a,28*b,28,28,ink,2)).join('')}</g>`,'-100 -100 200 200');
+}
+const glyphs=['M8 16H56L32 56Z M32 8V33','M9 8V52H55V8 M9 30H55','M8 50 32 9 56 50 M19 32H45','M12 8V56 M52 8V56 M12 8 52 56','M8 8H56V56H8Z M8 56 56 8','M8 32H56 M32 8V56 M8 8 56 56'];
+export const glyph=i=>svg(`<path d="${glyphs[i]}" stroke-width="5"/>`);
+export function pattern(i){
+  const n=3+i%7;
+  return svg(range(n).map(j=>`<g transform="rotate(${j*360/n} 32 32)">${
+    i>=7?path('M32 5 39 19 32 28 25 19Z',ink):circle(32,14,6,orange)}</g>`).join('')+circle(32,32,5,i>=7?orange:ink));
+}
+export function scene(i){
+  const k=Math.floor(i/25);
+  const sky=['#ffb592','#87b7fd','#c3b3fa','#ffc9d7','#a6e1dc'][i%5];
+  const bg=[path('M0 95 54 30 129 95 210 35 240 96V160H0Z','#628881'), path('M0 88Q72 26 155 84T240 78V160H0Z','#93b87f'),path('M0 78H240V160H0Z','#5f9ed0')][k%3];
+  const motif=[
+    circle(0,-30,24,orange)+path('M-13 -10 -7 2H7L13 -10M-7 2H7V13H-7Z',paper),
+    block(-21,-16,42,31,paper)+path('M-29 -16 0 -40 29 -16Z',orange)+block(-6,-4,12,19,ink),
+    path('M-3 17V-6H3V17Z',ink)+path('M0 -48 19 -20 12 -20 25 0H-25L-12 -20H-19Z',lime),
+    path('M-29 2H29L19 15H-19Z',orange)+path('M0 2V-43L25 -3H-25L0 -32',paper),
+    path('M-12 15 -6 -40H6L12 15Z',paper)+block(-10,-42,20,12,orange)+path('M-12 -42 0 -54 12 -42Z',ink)
+  ][Math.floor(i/5)%5];
+  return svg(block(0,0,240,160,sky)+circle([39,120,201][Math.floor(k/3)],31,17,'#ffe882')+bg+
+    path('M0 123Q90 74 240 115V160H0Z',k%3===2?'#92d4ea':'#dfe791')+`<g transform="translate(${[66,120,174][(k+1)%3]} 99)">${motif}</g>`,'0 0 240 160');
+}

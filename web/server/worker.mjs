@@ -1,0 +1,190 @@
+import {calendar,createSet,utc,DAY} from './exercises.mjs';
+import {score,BadAnswers,rank} from './scoring.mjs';
+import {stepMs} from '../public/model.mjs';
+import {duration,ids} from '../public/library.mjs';
+
+const version=1;
+const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
+const error=(message,status=400)=>json({error:message},status);
+const safeTag=v=>typeof v==='string'?v.trim().slice(0,100)||null:null;
+const grace=10*60_000;
+async function identify(header){
+  const key=header?.match(/^Bearer (.+)$/)?.[1];
+  if(!key||!uuid.test(key))return null;
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function visit(db,request,user,body){
+  if(!uuid.test(body.visit))return;
+  let host=null;
+  try{
+    const u=new URL(body.referrer);
+    if(['http:','https:'].includes(u.protocol)&&u.origin!==new URL(request.url).origin)host=u.hostname;
+  }catch{}
+  const page=['today','practice','profile','science','compare'].includes(body.page)?body.page:'today';
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO visitors(id) VALUES(?)').bind(user),
+    db.prepare('INSERT OR IGNORE INTO visits(visitor_id,visit_id,page,referrer_host) VALUES(?,?,?,?)').bind(user,body.visit,page,host),
+    db.prepare('INSERT OR IGNORE INTO visit_attribution VALUES(?,?,?,?,?,?,?)')
+      .bind(user,body.visit,safeTag(body.source),safeTag(body.medium),safeTag(body.campaign),
+        safeTag(request.cf?.country),safeTag(request.cf?.region))
+  ]);
+}
+
+async function history(db,user,now){
+  const {results}=await db.prepare(
+    "SELECT day,exercise,version,score,accuracy FROM games WHERE visitor_id=? AND mode='daily' AND score IS NOT NULL ORDER BY day DESC LIMIT 365"
+  ).bind(user).all();
+  if(!results.length)return [];
+  // One grouped query, scoped to this player's editions. Only settled editions get a rank.
+  const {results:ranks}=await db.prepare(
+    "WITH mine AS (SELECT day,exercise,version,score FROM games WHERE visitor_id=? AND mode='daily' AND score IS NOT NULL ORDER BY day DESC LIMIT 365) "+
+    "SELECT m.day,COUNT(*) AS n,SUM(g.score<m.score) AS lower,SUM(g.score=m.score) AS tied FROM mine m "+
+    "JOIN games g ON g.day=m.day AND g.version=m.version AND g.exercise=m.exercise "+
+    "WHERE g.mode='daily' AND g.score IS NOT NULL AND m.day<? GROUP BY m.day"
+  ).bind(user,utc(now-grace)).all();
+  const percentiles=new Map(ranks.map(r=>[r.day,rank(r.lower,r.tied,r.n)]));
+  return results.map(r=>({...r,rank:percentiles.get(r.day)??null}));
+}
+
+function session(row,items){
+  if(!row)return null;
+  const {day,mode,exercise,id,start_ms:start}=row;
+  const result=row.result?JSON.parse(row.result):null;
+  const data={id,day,mode,exercise,start,result};
+  if(!result&&items)data.items=exercise==='words'?items.map(({scramble})=>scramble):items;
+  return data;
+}
+
+async function loadItems(db,row){
+  if(row.mode==='practice')return createSet(row.exercise,row.practice_seed);
+  const edition=await db.prepare('SELECT items FROM editions WHERE day=?').bind(row.day).first();
+  return JSON.parse(edition.items);
+}
+
+async function startGame(db,user,body,today,now){
+  const practice=body.mode==='practice';
+  const exercise=practice?body.exercise:today.exercise;
+  if(!ids.includes(exercise)||!['daily','practice'].includes(body.mode))return error('Choose a valid exercise.');
+  if(!practice&&body.day!==today.day)return error('A new daily challenge is available. Reload to play.',409);
+  await db.prepare('INSERT OR IGNORE INTO visitors(id) VALUES(?)').bind(user).run();
+  const id=crypto.randomUUID();
+  if(!practice){
+    const pinned=await db.prepare('SELECT day FROM editions WHERE day=?').bind(today.day).first();
+    if(!pinned){
+      const items=createSet(exercise,crypto.randomUUID(),today.day);
+      await db.prepare('INSERT OR IGNORE INTO editions VALUES(?,?,?,?)')
+        .bind(today.day,exercise,version,JSON.stringify(items)).run();
+    }
+  }
+  const insert=practice
+    ?db.prepare("INSERT INTO games(id,visitor_id,day,exercise,mode,version,practice_seed,start_ms) VALUES(?,?,?,?,'practice',?,?,?)")
+        .bind(id,user,today.day,exercise,version,crypto.randomUUID(),now+3000)
+    :db.prepare("INSERT OR IGNORE INTO games(id,visitor_id,day,exercise,mode,version,start_ms) SELECT ?,?,day,exercise,'daily',version,? FROM editions WHERE day=?")
+        .bind(id,user,now+3000,today.day);
+  const select=practice?db.prepare('SELECT * FROM games WHERE id=?').bind(id):
+    db.prepare("SELECT * FROM games WHERE visitor_id=? AND day=? AND mode='daily'").bind(user,today.day);
+  const [,read]=await db.batch([insert,select]);
+  const row=read.results[0];
+  const items=row.result?null:await loadItems(db,row);
+  return json({game:session(row,items),now:Date.now()});
+}
+
+export async function route(request,db,now=Date.now()){
+  const url=new URL(request.url);
+  if(request.method!=='POST')return error('Use POST.',405);
+  const user=await identify(request.headers.get('Authorization'));
+  if(!user)return error('Missing browser identity.',401);
+  if(!request.headers.get('Content-Type')?.startsWith('application/json'))return error('Expected JSON.',415);
+  if(Number(request.headers.get('Content-Length'))>64000)return error('Too large.',413);
+  const raw=await request.text();
+  if(raw.length>64000)return error('Too large.',413);
+  let body;
+  try{body=JSON.parse(raw)}catch{return error('Invalid request.')}
+  if(!body||typeof body!=='object')return error('Invalid request.');
+  const {today,days}=calendar(utc(now));
+  const action=url.pathname.slice('/api/'.length);
+  if(action==='home'){
+    await visit(db,request,user,body);
+    const [row,records,shared]=await Promise.all([
+      db.prepare("SELECT * FROM games WHERE visitor_id=? AND day=? AND mode='daily'").bind(user,today.day).first(),
+      history(db,user,now),
+      db.prepare('SELECT id FROM comparisons WHERE owner=?').bind(user).first()
+    ]);
+    return json({today,days,game:session(row),records,shareId:shared?.id??null,now:Date.now()});
+  }
+  if(action==='start')return startGame(db,user,body,today,now);
+  if(action==='compare'){
+    if(!uuid.test(body.key))return error('Invalid comparison link.');
+    const row=await db.prepare('SELECT snapshot FROM comparisons WHERE id=?').bind(body.key).first();
+    return row?json({records:JSON.parse(row.snapshot)}):error('This comparison has been removed.',404);
+  }
+  if(action==='share'){
+    const records=await history(db,user,now);
+    if(!records.length)return error('Finish a daily challenge first.');
+    const key=crypto.randomUUID();
+    await db.prepare('INSERT OR REPLACE INTO comparisons(id,owner,snapshot) VALUES(?,?,?)')
+      .bind(key,user,JSON.stringify(records)).run();
+    return json({key});
+  }
+  if(action==='revoke'){
+    await db.prepare('DELETE FROM comparisons WHERE owner=?').bind(user).run();
+    return json({ok:true});
+  }
+  if(!['check','finish'].includes(action)||!uuid.test(body.id))return error('Unknown request.',404);
+  const row=await db.prepare('SELECT * FROM games WHERE visitor_id=? AND id=?').bind(user,body.id).first();
+  if(!row)return error('Round not found.',404);
+  if(row.result)return json({game:session(row)});
+  const elapsed=now-row.start_ms;
+  const limit=duration(row.exercise);
+  if(elapsed<0)return error('The round has not begun.',409);
+  if(elapsed>limit+grace||row.mode==='daily'&&now>=Date.parse(row.day)+DAY+grace)
+    return error('The submission window closed. You can still practise.',410);
+  const items=await loadItems(db,row);
+  if(action==='check'){
+    if(row.exercise!=='words'||!Number.isInteger(body.i)||typeof body.word!=='string'||elapsed>limit+1000)
+      return error('Word check unavailable.');
+    return json({correct:items[body.i]?.word===body.word});
+  }
+  if(stepMs[row.exercise]&&elapsed<limit-750)return error('This round is still running.',409);
+  const result=score(row.exercise,items,body.answers,elapsed);
+  // Retain the three scored fields only.
+  const responses=body.answers.map(({i,t,v})=>({i,t,v}));
+  const elapsedMs=Math.min(limit,elapsed);
+  const [,read]=await db.batch([
+    db.prepare('UPDATE games SET result=?,responses=?,elapsed_ms=?,score=?,accuracy=?,interrupted=?,completed_at=CASE WHEN ? THEN CURRENT_TIMESTAMP END WHERE id=? AND result IS NULL')
+      .bind(JSON.stringify(result),JSON.stringify(responses),elapsedMs,result.score,result.accuracy,body.interrupted?1:0,result.valid?1:0,row.id),
+    db.prepare('SELECT * FROM games WHERE id=?').bind(row.id)
+  ]);
+  return json({game:session(read.results[0])});
+}
+
+export default {
+  async fetch(request,env){
+    const origin=request.headers.get('Origin');
+    if(origin && origin!==new URL(request.url).origin && origin!==env.FRONTEND_ORIGIN)
+      return error('Unexpected origin.',403);
+    let response;
+    try{
+      if(request.method==='OPTIONS')response=new Response(null,{status:204});
+      else if(env.RATE_LIMITER&&!(await env.RATE_LIMITER.limit({key:request.headers.get('CF-Connecting-IP')||'unknown'})).success)
+        response=error('Too many requests. Try again in a minute.',429);
+      else response=await route(request,env.DB);
+    }
+    catch(e){
+      if(e instanceof BadAnswers)response=error(e.message);
+      else{
+        console.error(e.message);
+        response=error('Unable to reach the game database. Please retry.',503);
+      }
+    }
+    response.headers.set('Vary','Origin');
+    if(origin){
+      response.headers.set('Access-Control-Allow-Origin',origin);
+      response.headers.set('Access-Control-Allow-Headers','Authorization, Content-Type');
+      response.headers.set('Access-Control-Allow-Methods','POST, OPTIONS');
+    }
+    return response;
+  }
+};

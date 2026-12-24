@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {calendar,createSet,DAY,utc,signature,mirrored} from '../server/exercises.mjs';
+import {words} from '../server/words.mjs';
+import {duration,ids,library} from '../public/library.mjs';
+import {profile,rotationTurn,trajectory} from '../public/model.mjs';
+import {scene,pattern} from '../public/art.mjs';
+import {score,BadAnswers,rank} from '../server/scoring.mjs';
+
+test('a shuffled week covers each exercise with no boundary repeats',()=>{
+  const first=Date.parse('2026-12-21');
+  let last;
+  for(let n=0;n<730;n++){
+    const day=utc(first+n*DAY),{today,days}=calendar(day);
+    assert.deepEqual(today,days[n%7]);
+    assert.equal(today.number,n+1);
+    assert.notEqual(today.exercise,last);
+    assert.equal(today.day,day);
+    assert.deepEqual(new Set(days.map(d=>d.exercise)),new Set(ids));
+    last=today.exercise;
+  }
+  for(const id of ids){
+    assert.ok(duration(id)<300000);
+    assert.ok(library[id].sources.length>0);
+    for(const [,url] of library[id].sources)assert.equal(new URL(url).protocol,'https:');
+  }
+});
+
+test('rotation figures are distinct, asymmetric and balanced across angles',()=>{
+  for(let n=0;n<30;n++){
+    const items=createSet('rotation',n);
+    assert.equal(new Set(items.flatMap(({shape})=>[signature(shape),signature(mirrored(shape))])).size,48);
+    for(const angle of [45,90,135,180])for(const flip of [0,1])
+      assert.equal(items.filter(v=>v.angle===angle&&v.flip===flip).length,3);
+  }
+  assert.deepEqual(rotationTurn([],5000),{i:1,start:5000});
+  assert.deepEqual(rotationTurn([{i:1,t:5500}],10700),{i:3,start:10700});
+});
+
+test('weekly word packs give each target once before recycling',()=>{
+  const sort=s=>Array.from(s).sort().join('');
+  assert.equal(new Set(words.map(sort)).size,words.length);
+  const seen=new Set();
+  for(let week=0;week<Math.floor(words.length/20);week++){
+    const day=utc(Date.parse('2026-12-21')+week*7*DAY);
+    for(const {word,scramble} of createSet('words','a'+week,day)){
+      assert.match(word,/^[a-z]{6}$/);
+      assert.equal(sort(word),sort(scramble));
+      assert.notEqual(word,scramble);
+      assert.ok(!seen.has(word));
+      seen.add(word);
+    }
+  }
+});
+
+test('every generated task is reproducible and has a perfect response sequence',()=>{
+  for(const id of ids){
+    const set=createSet(id,'sample');
+    assert.deepEqual(set,createSet(id,'sample'));
+    const inputs=id==='symbols'?set.items:set;
+    const answers=[];
+    for(const [i,item] of inputs.entries()){
+      let t=200+i*500,v;
+      switch(id){
+        case 'rotation':v=item.flip;break;
+        case 'words':v=item.word;break;
+        case 'math':v=item.options.indexOf(item.a-item.b);break;
+        case 'symbols':v=set.key.indexOf(item)%3;t=50*i;break;
+        case 'tracking':v=item.targets;t=16000*i+8000;break;
+        case 'memory':if(i<2||item!==set[i-2])continue;v=1;t=1750*i+200;break;
+        case 'pictures':if(set.indexOf(item)===i)continue;v=1;t=3000*i+200;break;
+      }
+      answers.push({i,t,v});
+    }
+    const result=score(id,set,answers,duration(id));
+    assert.equal(result.accuracy,100,id);
+    assert.equal(result.score,{rotation:24,words:20,math:96,tracking:30,memory:100,pictures:50,symbols:1200}[id]);
+    assert.equal(score(id,set,[],duration(id)).score,null);
+    assert.throws(()=>score(id,set,[answers[0],answers[0]],duration(id)),BadAnswers);
+  }
+});
+test('math answer positions, distractors and borrowing are independently balanced',()=>{
+  const problems=createSet('math','math');
+  for(const position of [0,1])for(const delta of [-10,-1,1,10]){
+    const subset=problems.filter(({a,b,options})=>options[position]===a-b&&options[1-position]===a-b+delta);
+    assert.equal(subset.length,12);
+    assert.equal(subset.filter(({a,b})=>a%10<b%10).length,9);
+  }
+});
+test('recognition tasks use distinct stimuli and tested repeat counts',()=>{
+  assert.equal(new Set(Array.from({length:225},(_,i)=>scene(i))).size,225);
+  assert.equal(new Set(Array.from({length:14},(_,i)=>pattern(i))).size,14);
+  for(let seed=0;seed<200;seed++){
+    const items=createSet('pictures',seed),memory=createSet('memory',seed);
+    assert.equal(memory.filter((v,i)=>v===memory[i-2]).length,15);
+    assert.equal(new Set(items).size,25);
+    for(const v of new Set(items)){
+      assert.equal(items.filter(x=>x===v).length,2);
+      assert.ok(items.lastIndexOf(v)-items.indexOf(v)>=3);
+    }
+  }
+});
+test('motion is deterministic, remains inside the field, and lasts five seconds',()=>{
+  const frames=trajectory(532,5);
+  assert.deepEqual(frames,trajectory(532,5));
+  assert.equal(frames.length,301);
+  assert.ok(frames.flat(2).every(n=>n>=.07&&n<=.93));
+  assert.notDeepEqual(frames[0],frames.at(-1));
+});
+test('invalid timing, malformed and duplicate selections fail closed',()=>{
+  for(const [id,i,t,v] of [
+    ['memory',0,250,1],['tracking',0,8500,[0,0]],['tracking',0,1500,[1]],['rotation',0,5001,1],
+    ['math',0,-1,1],['symbols',0,90000,2],['words',0,500,'not-a-word'],['pictures',0,3010,1]
+  ])assert.throws(()=>score(id,createSet(id,5),[{i,t,v}],duration(id)),BadAnswers);
+});
+test('profile includes only past scores, rolling four sessions and eligible ranks',()=>{
+  const entries=[15,25,45,65,85,100].map((accuracy,i)=>({exercise:'math',day:'2026-12-2'+i,accuracy,rank:i===1?46:null}));
+  assert.deepEqual(profile(entries,'2026-12-24','accuracy'),{math:{n:4,value:55}});
+  assert.deepEqual(profile(entries,'2026-12-24','rank'),{math:{n:1,value:46}});
+  assert.equal(rank(6,2,10),70);
+  assert.equal(rank(6,2,9),null);
+});
