@@ -51,7 +51,39 @@ function makeShape(rand,used) {
 }
 
 const dictionary=shuffle(words,random('anagrams-v1'));
-export function createSet(id,seed,day,version=2){
+// Start with a valid order, then mix it using swaps that preserve the
+// number of appearances, spacing, and maximum run of new or repeated scenes.
+function pictureOrder(pool,rand){
+  const order=pool.slice(0,3);
+  for(let i=0;i<22;i++)order.push(pool[i%20],pool[i+3]);
+  order.push(pool[2],pool[3],pool[4]);
+
+  function valid(){
+    const seen=new Set();
+    let run=0,previous=false;
+    for(let i=0;i<order.length;i++){
+      const id=order[i];
+      if(id===order[i-1]||id===order[i-2])return false;
+      const repeat=seen.has(id);
+      if(i<3&&repeat)return false;
+      run=repeat===previous?run+1:1;
+      if(run>4)return false;
+      previous=repeat;
+      seen.add(id);
+    }
+    return true;
+  }
+  for(let n=0;n<250;n++){
+    const a=rand(order.length),b=rand(order.length);
+    [order[a],order[b]]=[order[b],order[a]];
+    if(!valid())[order[a],order[b]]=[order[b],order[a]];
+  }
+  return order;
+}
+
+export const exerciseVersion=id=>({pictures:3,tracking:2,words:2}[id]??1);
+
+export function createSet(id,seed,day,version=exerciseVersion(id)){
   const rand=random(seed), pick=a=>a[rand(a.length)];
   switch(id){
     case 'rotation': {
@@ -109,6 +141,8 @@ export function createSet(id,seed,day,version=2){
       // replacement before adding a decorative sky colour to each one.
       const pool=version===1?shuffle(range(225),rand).slice(0,25)
         :shuffle(range(45),rand).slice(0,25).map(layout=>layout*5+rand(5));
+      if(version>=3)return pictureOrder(pool,rand);
+      // Reproduce the original order for practice rounds already in progress.
       const items=[],pending=[];
       while(items.length<50){
         const eligible=pending.filter(v=>items.length-items.indexOf(v)>=3);

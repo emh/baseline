@@ -57,10 +57,10 @@ export const library = {
   pictures: {
     title:'Picture Recall', short:'Pictures', domain:'Recognition memory', seconds:150, count:50, unit:'pictures',
     goal:'Which scenes have you already seen in this round?',
-    intro:'Tap Repeat the second time you see a scene. Look at the object, the landscape and where the sun is. You can ignore colour.',
-    rules:'Use the button or space bar to mark repeats. Each picture stays on screen for three seconds. Each one returns exactly once.',
+    intro:'Tap Repeat every time a scene returns, even on its third appearance. Look at the object, the landscape and where the sun is. You can ignore colour.',
+    rules:'Use the button or space bar to mark repeats. Each picture stays on screen for three seconds. Some scenes appear once, others twice or three times.',
     score:'One point per repeat caught and per new picture correctly ignored. You need at least one response to score.',
-    method:'Continuous recognition research asks whether an item has appeared before. Our version uses original illustrated scenes, 25 first appearances and 25 repeats at a fixed pace. It does not reproduce a clinical test.',
+    method:'Continuous recognition research asks whether an item has appeared before. We use 25 original scenes. Five appear once, 15 appear twice and five appear three times. The first three are new. At most four new scenes or four repeats appear in a row. We keep a fixed three-second pace, while the study advanced when participants responded.',
     sources:[['Shepard & Teghtsoonian · 1961','https://pubmed.ncbi.nlm.nih.gov/13911664/'],['Ashford et al. · 2019','https://doi.org/10.3233/JAD-190167']]
   }
 };

@@ -72,7 +72,7 @@ The scores here describe performance on a task. The seven skills overlap. Treat 
 
 ### 7. Picture recognition · up to 2½ minutes
 
-**Play.** Watch 50 pictures and tap only when a picture returns. Use 25 first appearances and 25 repeats. Score out of 50 by adding correctly identified repeats and correctly ignored new pictures. Also show false alarms.
+**Play.** Watch 50 pictures and tap only when a picture returns. Five scenes appear once, 15 twice and five three times. Mark all 25 repeats, including third appearances. Start with three new scenes and allow at most four consecutive new scenes or four consecutive repeats. Baseline also keeps at least two intervening pictures between appearances of a scene and uses a fixed three-second pace. Score out of 50 by adding correctly identified repeats and correctly ignored new pictures. Also show false alarms.
 
 **Research.** [Shepard & Teghtsoonian, 1961](https://pubmed.ncbi.nlm.nih.gov/13911664/) is early continuous recognition research. [Ashford et al., 2019](https://journals.sagepub.com/doi/10.3233/JAD-190167) describe an online 50-picture procedure with up to three seconds per image. This round tests recognition over varied gaps, while two-back asks about exactly one position in the recent past.
 

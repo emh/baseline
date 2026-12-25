@@ -103,11 +103,20 @@ test('recognition tasks use distinct stimuli and tested repeat counts',()=>{
   for(let seed=0;seed<200;seed++){
     const items=createSet('pictures',seed),memory=createSet('memory',seed);
     assert.equal(memory.filter((v,i)=>v===memory[i-2]).length,15);
-    assert.equal(new Set(items).size,25);
-    for(const v of new Set(items)){
-      assert.equal(items.filter(x=>x===v).length,2);
-      assert.ok(items.lastIndexOf(v)-items.indexOf(v)>=3);
+    const appearances=new Map(),last=new Map();
+    let sequence='';
+    for(const [i,id] of items.entries()){
+      sequence+=last.has(id)?'R':'N';
+      if(last.has(id))assert.ok(i-last.get(id)>=3);
+      last.set(id,i);
+      appearances.set(id,(appearances.get(id)??0)+1);
     }
+    assert.equal(sequence.length,50);
+    assert.match(sequence,/^NNN/);
+    assert.doesNotMatch(sequence,/NNNNN|RRRRR/);
+    assert.deepEqual([...appearances.values()].sort(),[
+      ...Array(5).fill(1),...Array(15).fill(2),...Array(5).fill(3)
+    ]);
   }
 });
 test('motion is deterministic, remains inside the field, and lasts five seconds',()=>{
