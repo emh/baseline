@@ -1,4 +1,4 @@
-// Six-letter English targets, screened for alternative spellings and rearrangements.
+import {alternatives} from './alternatives.mjs';
 export const words = `
 absorb accent accept access accuse across acting active actual adjust advice advise
 afraid agency agenda almost always ankles annual answer anyone appeal appear apples
@@ -38,3 +38,9 @@ turtle twelve twenty unique unless update useful valley vendor victim vision vis
 volume warmth washed wealth weapon weekly weight window winner wisdom writer yellow
 zipper zombie
 `.trim().split(/\s+/);
+
+const signature=word=>[...word].sort().join('');
+const answers=new Map([...words,...alternatives].map(w=>[w,signature(w)]));
+export function accepts(target,input){
+  return typeof input==='string'&&answers.has(target)&&answers.get(target)===answers.get(input.toLowerCase());
+}

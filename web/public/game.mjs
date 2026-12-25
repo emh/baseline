@@ -135,7 +135,7 @@ export function play({game,now},onComplete,onLeave){
     if(key==='tracking'){
       if(t%16000<7000)return;
       if(selected.includes(v))selected=selected.filter(x=>x!==v);
-      else if(selected.length<5)selected.push(v);
+      else if(selected.length<items[i].targets.length)selected.push(v);
       if(has(i))answers.pop();
       if(selected.length)answers.push({i,v:selected,t});
     }else{
@@ -203,7 +203,8 @@ export function play({game,now},onComplete,onLeave){
   }
   function track(ms){
     const choose=ms>=7000,watch=ms<2000;
-    const line=watch?'Remember the five orange dots':choose?`Select five dots · ${selected.length} / 5 · ${Math.ceil((16000-ms)/1000)}s`:'Follow the five dots';
+    const count=items[index].targets.length;
+    const line=watch?'Remember the orange dots':choose?`Select dots · ${selected.length} / ${count} · ${Math.ceil((16000-ms)/1000)}s`:'Follow the dots you memorized';
     if(cue.textContent!==line)cue.textContent=line;
     const positions=frames[Math.min(300,Math.max(0,Math.floor((ms-2000)*.06)))];
     for(const [j,dot] of board.querySelectorAll('button').entries()){
@@ -221,7 +222,7 @@ export function play({game,now},onComplete,onLeave){
       const number=Math.ceil(-t/1000);
       if(view!==-number){
         view=-number;
-        cue.textContent=caption[key]||'Remember the five orange dots';
+        cue.textContent=caption[key]||'Remember the orange dots';
         board.innerHTML=`<div class="countdown">${number}</div>`;
       }
     }else{

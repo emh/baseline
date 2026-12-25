@@ -170,7 +170,7 @@ async function start(mode,exercise){
       if(mode==='daily'){
         state.game=game;
         if(game.result.valid&&!state.records.some(r=>r.day===game.day))
-          state.records.unshift({exercise:game.exercise,day:game.day,version:1,score:game.result.score,accuracy:game.result.accuracy,rank:null});
+          state.records.unshift({exercise:game.exercise,day:game.day,version:game.version,score:game.result.score,accuracy:game.result.accuracy,rank:null});
       }
       result(game);
     },render);

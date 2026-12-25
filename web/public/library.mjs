@@ -13,7 +13,7 @@ export const library = {
     title:'Anagrams', short:'Anagrams', domain:'Verbal problem solving', seconds:120, count:20, unit:'words',
     goal:'How many six-letter words can you unscramble in two minutes?',
     intro:'Tap the letters in order or type the word. A correct word advances automatically. Tap a chosen letter to put it back.',
-    rules:'Skip a word and come back to it using the arrows. Scrambles use a curated English vocabulary.',
+    rules:'Skip a word and come back to it using the arrows. Any rearrangement in our English word list counts, including plurals and verb forms. We check the full ENABLE dictionary plus our original targets.',
     score:'One point per word solved. Words you skip or leave unfinished earn zero.',
     method:'Hunter studied how people solve anagrams. Critcher and Rosenzweig used 20 six-letter anagrams in two minutes. We use our own word bank and letter layouts. Vocabulary and spelling matter.',
     sources:[['Hunter · 1959','https://doi.org/10.1111/j.2044-8295.1959.tb00697.x'],['Critcher & Rosenzweig · 2014','https://doi.org/10.1037/a0034129']]
@@ -29,11 +29,11 @@ export const library = {
   },
   tracking: {
     title:'Object Tracking', short:'Tracking', domain:'Visual attention', seconds:96, count:6, unit:'rounds',
-    goal:'Can you keep track of five dots as they move through a crowd?',
-    intro:'Remember the five orange dots. They turn black and move for five seconds. When they stop, select the five you followed.',
+    goal:'Can you keep track of three dots as they move through a crowd?',
+    intro:'Remember the three orange dots. They turn black and move for five seconds. When they stop, select the three you followed.',
     rules:'You have nine seconds to choose. Tap a dot again to change your selection. Each round moves faster.',
-    score:'One point for each target found, up to 30. Partial selections count. Unselected targets earn zero.',
-    method:'Pylyshyn and Storm introduced multiple object tracking. Singh and colleagues used six brief rounds with five targets. This version fixes the selection time and uses its own motion paths. Screen size can affect performance.',
+    score:'One point for each target found, up to 18. Partial selections count. Unselected targets earn zero.',
+    method:'Pylyshyn and Storm introduced multiple object tracking. Singh and colleagues used five targets in the short test. We adapted the six three-target rounds from their longer test, with our own motion paths and selection time. Screen size can affect performance.',
     sources:[['Pylyshyn & Storm · 1988','https://pubmed.ncbi.nlm.nih.gov/3153671/'],['Singh et al. · 2023','https://www.jmir.org/2023/1/e45028/']]
   },
   memory: {
@@ -78,6 +78,6 @@ export const clock = ms => {
 };
 export function resultText(r) {
   if(!r.valid) return 'No responses';
-  const max={rotation:24,words:20,tracking:30,pictures:50}[r.exercise];
+  const max={rotation:24,words:20,tracking:r.possible??(r.version===1?30:18),pictures:50}[r.exercise];
   return max ? r.score+' / '+max : r.exercise==='memory' ? r.score+'%' : r.score+' pts';
 }

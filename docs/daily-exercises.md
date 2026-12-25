@@ -48,9 +48,9 @@ The scores here describe performance on a task. The seven skills overlap. Treat 
 
 ### 4. Object tracking · about 2 minutes
 
-**Play.** Track five highlighted dots among identical moving dots and select them after motion stops. Increase the speed over six rounds. Report targets recovered out of 30.
+**Play.** Track three highlighted dots among identical moving dots and select them after motion stops. Increase the speed over six rounds. Report targets recovered out of 18.
 
-**Research.** [Pylyshyn & Storm, 1988](https://pubmed.ncbi.nlm.nih.gov/3153671/) established the tracking paradigm. [Singh et al., 2023](https://www.jmir.org/2023/1/e45028/) describe a two-minute mobile version with five targets, five seconds of movement and six rounds. This is a close fit for the daily format. The iPhone app currently uses a lighter load.
+**Research.** [Pylyshyn & Storm, 1988](https://pubmed.ncbi.nlm.nih.gov/3153671/) established the tracking paradigm. [Singh et al., 2023](https://www.jmir.org/2023/1/e45028/) describe a two-minute mobile version with five targets, five seconds of movement and six rounds. We use the six three-target trials from the longer study format as the basis for a lighter daily version. The iPhone app currently uses a lighter load.
 
 **Design check.** Control disc size, spacing and speed relative to the playing field. Replay deterministic trajectories and flag sustained frame drops. Check whether a small phone introduces a penalty.
 

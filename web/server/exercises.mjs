@@ -1,6 +1,6 @@
 import {random,shuffle,range} from '../public/model.mjs';
 import {ids} from '../public/library.mjs';
-import {words} from './words.mjs';
+import {words,accepts} from './words.mjs';
 
 export const DAY=86400000;
 export const utc=ms=>new Date(ms).toISOString().slice(0,10);
@@ -51,7 +51,7 @@ function makeShape(rand,used) {
 }
 
 const dictionary=shuffle(words,random('anagrams-v1'));
-export function createSet(id,seed,day){
+export function createSet(id,seed,day,version=2){
   const rand=random(seed), pick=a=>a[rand(a.length)];
   switch(id){
     case 'rotation': {
@@ -66,7 +66,7 @@ export function createSet(id,seed,day){
       return shuffle(range(20),rand).map(i=>{
         const word=dictionary[(offset+i)%dictionary.length];
         let scramble;
-        do scramble=shuffle(word,rand).join('');while(scramble===word);
+        do scramble=shuffle(word,rand).join('');while(version===1?scramble===word:accepts(word,scramble));
         return {scramble,word};
       });
     }
@@ -84,7 +84,7 @@ export function createSet(id,seed,day){
       });
     }
     case 'tracking':
-      return range(6).map(()=>({path:rand(2**31),targets:shuffle(range(12),rand).slice(0,5)}));
+      return range(6).map(()=>({path:rand(2**31),targets:shuffle(range(12),rand).slice(0,version===1?5:3)}));
     case 'memory': {
       const targets=new Set(shuffle(range(60),rand).slice(0,15).map(i=>i+2));
       const shapes=shuffle(range(14),rand).slice(0,8);

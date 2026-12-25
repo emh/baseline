@@ -1,4 +1,5 @@
 import {rotationTurn,stepMs} from '../public/model.mjs';
+import {accepts} from './words.mjs';
 import {duration} from '../public/library.mjs';
 
 export class BadAnswers extends Error {}
@@ -27,10 +28,10 @@ export function score(id,items,answers,elapsed){
       if(items[i].flip===v)times.push(t-turn.start);
     }
     if(id==='tracking'){
-      requireAnswer(t%16000>=7000&&Array.isArray(v)&&v.length>0&&v.length<=5&&new Set(v).size===v.length
+      requireAnswer(t%16000>=7000&&Array.isArray(v)&&v.length>0&&v.length<=items[i].targets.length&&new Set(v).size===v.length
         &&v.every(x=>Number.isInteger(x)&&x>=0&&x<12));
     }else if(id==='words'){
-      requireAnswer(v===items[i].word);
+      requireAnswer(accepts(items[i].word,v));
     }else if(id==='math'||id==='symbols'){
       requireAnswer(i===index&&Number.isInteger(v)&&v>=0&&v<(id==='math'?2:3));
       if(id==='symbols'&&items.key.indexOf(items.items[i])%3===v)times.push(t-Math.max(0,previous));
@@ -66,7 +67,9 @@ export function score(id,items,answers,elapsed){
     if(ok)correct++;else wrong++;
     flags.push(+ok);
   }
-  const possible={rotation:24,tracking:30,memory:60,pictures:50,words:20}[id]??answers.length;
+  const possible=id==='tracking'
+    ? items.reduce((n,item)=>n+item.targets.length,0)
+    : {rotation:24,memory:60,pictures:50,words:20}[id]??answers.length;
   const accuracy=id==='memory'?percent((hits/15+1-falseAlarms/45)/2):percent(correct/Math.max(1,possible));
   const points={math:correct-wrong,symbols:correct-wrong*.5,memory:accuracy}[id]??correct;
   const valid=answers.length>0;

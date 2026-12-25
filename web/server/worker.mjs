@@ -2,8 +2,8 @@ import {calendar,createSet,utc,DAY} from './exercises.mjs';
 import {score,BadAnswers,rank} from './scoring.mjs';
 import {stepMs} from '../public/model.mjs';
 import {duration,ids} from '../public/library.mjs';
+import {accepts} from './words.mjs';
 
-const version=1;
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const error=(message,status=400)=>json({error:message},status);
@@ -52,20 +52,24 @@ function session(row,items){
   if(!row)return null;
   const {day,mode,exercise,id,start_ms:start}=row;
   const result=row.result?JSON.parse(row.result):null;
-  const data={id,day,mode,exercise,start,result};
+  const data={id,day,mode,exercise,start,result,version:row.version};
   if(!result&&items)data.items=exercise==='words'?items.map(({scramble})=>scramble):items;
   return data;
 }
 
 async function loadItems(db,row){
-  if(row.mode==='practice')return createSet(row.exercise,row.practice_seed);
+  if(row.mode==='practice')return createSet(row.exercise,row.practice_seed,undefined,row.version);
   const edition=await db.prepare('SELECT items FROM editions WHERE day=?').bind(row.day).first();
-  return JSON.parse(edition.items);
+  const items=JSON.parse(edition.items);
+  if(row.exercise==='tracking'&&row.version===2)
+    for(const item of items)item.targets=item.targets.slice(0,3);
+  return items;
 }
 
 async function startGame(db,user,body,today,now){
   const practice=body.mode==='practice';
   const exercise=practice?body.exercise:today.exercise;
+  const version=['words','tracking'].includes(exercise)?2:1;
   if(!ids.includes(exercise)||!['daily','practice'].includes(body.mode))return error('Choose a valid exercise.');
   if(!practice&&body.day!==today.day)return error('A new daily challenge is available. Reload to play.',409);
   await db.prepare('INSERT OR IGNORE INTO visitors(id) VALUES(?)').bind(user).run();
@@ -81,8 +85,8 @@ async function startGame(db,user,body,today,now){
   const insert=practice
     ?db.prepare("INSERT INTO games(id,visitor_id,day,exercise,mode,version,practice_seed,start_ms) VALUES(?,?,?,?,'practice',?,?,?)")
         .bind(id,user,today.day,exercise,version,crypto.randomUUID(),now+3000)
-    :db.prepare("INSERT OR IGNORE INTO games(id,visitor_id,day,exercise,mode,version,start_ms) SELECT ?,?,day,exercise,'daily',version,? FROM editions WHERE day=?")
-        .bind(id,user,now+3000,today.day);
+    :db.prepare("INSERT OR IGNORE INTO games(id,visitor_id,day,exercise,mode,version,start_ms) SELECT ?,?,day,exercise,'daily',?,? FROM editions WHERE day=?")
+        .bind(id,user,version,now+3000,today.day);
   const select=practice?db.prepare('SELECT * FROM games WHERE id=?').bind(id):
     db.prepare("SELECT * FROM games WHERE visitor_id=? AND day=? AND mode='daily'").bind(user,today.day);
   const [,read]=await db.batch([insert,select]);
@@ -145,7 +149,7 @@ export async function route(request,db,now=Date.now()){
   if(action==='check'){
     if(row.exercise!=='words'||!Number.isInteger(body.i)||typeof body.word!=='string'||elapsed>limit+1000)
       return error('Word check unavailable.');
-    return json({correct:items[body.i]?.word===body.word});
+    return json({correct:accepts(items[body.i]?.word,body.word)});
   }
   if(stepMs[row.exercise]&&elapsed<limit-750)return error('This round is still running.',409);
   const result=score(row.exercise,items,body.answers,elapsed);

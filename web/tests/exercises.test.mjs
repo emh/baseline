@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calendar,createSet,DAY,utc,signature,mirrored} from '../server/exercises.mjs';
-import {words} from '../server/words.mjs';
+import {words,accepts} from '../server/words.mjs';
 import {duration,ids,library} from '../public/library.mjs';
 import {profile,rotationTurn,trajectory} from '../public/model.mjs';
 import {scene,pattern} from '../public/art.mjs';
@@ -46,7 +46,7 @@ test('weekly word packs give each target once before recycling',()=>{
     for(const {word,scramble} of createSet('words','a'+week,day)){
       assert.match(word,/^[a-z]{6}$/);
       assert.equal(sort(word),sort(scramble));
-      assert.notEqual(word,scramble);
+      assert.equal(accepts(word,scramble),false);
       assert.ok(!seen.has(word));
       seen.add(word);
     }
@@ -74,7 +74,7 @@ test('every generated task is reproducible and has a perfect response sequence',
     }
     const result=score(id,set,answers,duration(id));
     assert.equal(result.accuracy,100,id);
-    assert.equal(result.score,{rotation:24,words:20,math:96,tracking:30,memory:100,pictures:50,symbols:1200}[id]);
+    assert.equal(result.score,{rotation:24,words:20,math:96,tracking:18,memory:100,pictures:50,symbols:1200}[id]);
     assert.equal(score(id,set,[],duration(id)).score,null);
     assert.throws(()=>score(id,set,[answers[0],answers[0]],duration(id)),BadAnswers);
   }
@@ -119,4 +119,29 @@ test('profile includes only past scores, rolling four sessions and eligible rank
   assert.deepEqual(profile(entries,'2026-12-24','rank'),{math:{n:1,value:46}});
   assert.equal(rank(6,2,10),70);
   assert.equal(rank(6,2,9),null);
+});
+
+test('alternate anagrams receive credit and only matching letter sets count',()=>{
+  const items=[{word:'signal'}];
+  for(const v of ['signal','ALIGNS','lasing']){
+    assert.ok(accepts('signal',v));
+    assert.equal(score('words',items,[{v,i:0,t:700}],900).score,1);
+  }
+  for(const v of ['signla','align','signs','denied','signals']){
+    assert.equal(accepts('signal',v),false);
+    assert.throws(()=>score('words',items,[{v,i:0,t:700}],900),BadAnswers);
+  }
+  assert.ok(accepts('indeed','denied'));
+  assert.ok(accepts('nights','things'));
+});
+
+test('tracking caps selections at three while old games still score out of 30',()=>{
+  for(const [version,count] of [[1,5],[2,3]]){
+    const items=createSet('tracking',10,undefined,version);
+    assert.ok(items.every(item=>item.targets.length===count));
+    const result=score('tracking',items,[{i:0,v:items[0].targets,t:8000}],96000);
+    assert.equal(result.possible,6*count);
+    assert.equal(result.correct,count);
+    assert.throws(()=>score('tracking',items,[{i:0,v:[0,1,2,3,4,5].slice(0,count+1),t:8000}],96000),BadAnswers);
+  }
 });
