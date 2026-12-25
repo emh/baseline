@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {calendar,createSet,DAY,utc,signature,mirrored} from '../server/exercises.mjs';
 import {words,accepts} from '../server/words.mjs';
 import {duration,ids,library} from '../public/library.mjs';
-import {profile,rotationTurn,trajectory} from '../public/model.mjs';
+import {profile,rotationTurn,trajectory,pictureTurn,pictureEnd} from '../public/model.mjs';
 import {scene,pattern} from '../public/art.mjs';
 import {score,BadAnswers,rank} from '../server/scoring.mjs';
 
@@ -68,13 +68,13 @@ test('every generated task is reproducible and has a perfect response sequence',
         case 'symbols':v=set.key.indexOf(item)%3;t=50*i;break;
         case 'tracking':v=item.targets;t=16000*i+8000;break;
         case 'memory':if(i<2||item!==set[i-2])continue;v=1;t=1750*i+200;break;
-        case 'pictures':if(set.indexOf(item)===i)continue;v=1;t=3000*i+200;break;
+        case 'pictures':if(set.indexOf(item)===i)continue;v=1;t=pictureTurn(answers,0).start+(i-pictureTurn(answers,0).i)*3000+600;break;
       }
       answers.push({i,t,v});
     }
     const result=score(id,set,answers,duration(id));
     assert.equal(result.accuracy,100,id);
-    assert.equal(result.score,{rotation:24,words:20,math:96,tracking:18,memory:100,pictures:50,symbols:1200}[id]);
+    assert.equal(result.score,{rotation:24,words:20,math:96,tracking:18,memory:100,pictures:50,symbols:50}[id]);
     assert.equal(score(id,set,[],duration(id)).score,null);
     assert.throws(()=>score(id,set,[answers[0],answers[0]],duration(id)),BadAnswers);
   }
@@ -93,7 +93,12 @@ test('Picture Recall is playable without colour in every round',()=>{
     const items=createSet('pictures',seed);
     const shapes=items.map(geometry);
     assert.equal(new Set(shapes).size,25);
-    const taps=shapes.flatMap((shape,i)=>shapes.indexOf(shape)<i?[{i,t:i*3000+500,v:1}]:[]);
+    const taps=[];
+    let time=0;
+    for(const [i,shape] of shapes.entries()){
+      if(shapes.indexOf(shape)===i)time+=3000;
+      else{time+=500;taps.push({i,t:time,v:1})}
+    }
     assert.equal(score('pictures',items,taps,duration('pictures')).score,50);
   }
 });
@@ -163,4 +168,47 @@ test('tracking caps selections at three while old games still score out of 30',(
     assert.equal(result.correct,count);
     assert.throws(()=>score('tracking',items,[{i:0,v:[0,1,2,3,4,5].slice(0,count+1),t:8000}],96000),BadAnswers);
   }
+});
+
+test('full rotation windows include 23 transitions',()=>{
+  const answers=Array.from({length:23},(_,i)=>({i,t:4999+i*5199}));
+  assert.ok(duration('rotation')-rotationTurn(answers,119999).start>=5000);
+});
+
+test('picture pacing enforces minimum display and valid response windows',()=>{
+  const items=createSet('pictures',12);
+  assert.deepEqual(pictureTurn([{i:0,t:120}],450),{i:1,start:500});
+  assert.equal(pictureEnd([{i:0,t:120}]),147500);
+  const taps=[{i:0,t:250,v:1},{i:1,t:3401,v:1},{i:2,t:3701,v:1}];
+  const result=score('pictures',items,taps,150000);
+  assert.equal(result.ignored,2);
+  assert.equal(result.falseAlarms,1);
+  assert.equal(result.eligible,false);
+  assert.throws(()=>score('pictures',items,[taps[0],{i:1,t:400,v:1}],150000),BadAnswers);
+  for(let seed=0;seed<200;seed++){
+    const pictures=[...new Set(createSet('pictures',seed))];
+    for(let j=0;j<5;j++)assert.equal(pictures.filter(i=>Math.floor(i/5)%5===j).length,5);
+    const memory=createSet('memory',seed);
+    assert.ok(memory.every((v,i)=>v!==memory[i-1]));
+  }
+});
+
+test('comparison eligibility and measured correct latency',()=>{
+  const symbols=createSet('symbols',1);
+  const answers=symbols.items.slice(0,7).map((v,i)=>({i,t:600+i*750,onset:100+i*750,v:symbols.key.indexOf(v)%3}));
+  answers[0].v=(answers[0].v+1)%3;
+  answers[0].onset=10;
+  const run=(a,q)=>score('symbols',symbols,a,90000,q);
+  assert.equal(run(answers).score,500);
+  assert.ok(run(answers).eligible);
+  assert.ok(!run(answers.slice(0,6)).eligible);
+  assert.ok(!run(answers,{interrupted:true}).eligible);
+  const math=createSet('math',1);
+  assert.ok(!score('math',math,[{i:0,t:400,v:0}],120000).eligible);
+  const dots=createSet('tracking',1);
+  const taps=dots.map((d,i)=>({i,t:7500+i*16000,v:d.targets}));
+  assert.equal(score('tracking',dots,taps,96000,{frameMs:31}).eligible,false);
+  assert.equal(score('tracking',dots,taps,96000,{frameMs:17}).eligible,true);
+  const history=[1,2].map(version=>({day:'2026-12-0'+version,version,exercise:'math',accuracy:version*40}));
+  assert.equal(profile(history,'2026-12-02','accuracy').math.value,80);
 });

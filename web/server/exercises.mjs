@@ -1,4 +1,4 @@
-import {random,shuffle,range} from '../public/model.mjs';
+import {random,shuffle,range,versions} from '../public/model.mjs';
 import {ids} from '../public/library.mjs';
 import {words,accepts} from './words.mjs';
 
@@ -81,7 +81,7 @@ function pictureOrder(pool,rand){
   return order;
 }
 
-export const exerciseVersion=id=>({pictures:3,tracking:2,words:2}[id]??1);
+export const exerciseVersion=id=>versions[id];
 
 export function createSet(id,seed,day,version=exerciseVersion(id)){
   const rand=random(seed), pick=a=>a[rand(a.length)];
@@ -122,7 +122,7 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
       const shapes=shuffle(range(14),rand).slice(0,8);
       const items=[];
       for(let i=0;i<62;i++){
-        items.push(targets.has(i)?items[i-2]:pick(shapes.filter(p=>p!==items[i-2])));
+        items.push(targets.has(i)?items[i-2]:pick(shapes.filter(p=>p!==items[i-2]&&(version<2||p!==items[i-1]))));
       }
       return items;
     }
@@ -139,6 +139,12 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
       // Repeat gaps vary. Keep the same number of first sightings in every edition.
       // Each group of five IDs shares its geometry. Pick layouts without
       // replacement before adding a decorative sky colour to each one.
+      if(version>=4){
+        // Five different layouts per foreground category. No colour-only pairs.
+        const scenes=range(5).flatMap(motif=>shuffle(range(9),rand).slice(0,5)
+          .map(layout=>layout*25+motif*5+rand(5)));
+        return pictureOrder(shuffle(scenes,rand),rand);
+      }
       const pool=version===1?shuffle(range(225),rand).slice(0,25)
         :shuffle(range(45),rand).slice(0,25).map(layout=>layout*5+rand(5));
       if(version>=3)return pictureOrder(pool,rand);

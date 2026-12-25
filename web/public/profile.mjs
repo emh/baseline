@@ -42,7 +42,7 @@ export function drawProfile(state,key){
     main.innerHTML=`<section class="page profile">
       <div class="row"><h1>${key?'Compare':'My profile'}</h1>
       <select aria-label="Measure" id="metric"><option value="accuracy">Accuracy</option><option value="rank">Percentile</option></select></div>
-      <p>${mine.length?'Each spoke shows the average of your last four scored days for that exercise, or all available days if fewer.':'Play a daily challenge to add your first score. Practice stays separate.'}</p>
+      <p>${mine.length?'Each spoke averages up to four eligible days on the latest version you played by that date.':'Play a daily challenge to add your first score. Practice stays separate.'}</p>
       ${key?`<label><input type="checkbox" id="common" ${shared.size?'checked':'disabled'}> Compare only days you both played (${shared.size})</label>`:''}
       <div class="profilegrid"><div>${chart()}
         <div class="scrub"><button aria-label="Play history" id="replay" ${days.length<2?'disabled':''}>▶</button>
@@ -53,7 +53,7 @@ export function drawProfile(state,key){
       </div>
       <p class="muted" id="context"></p>
       ${key?'<a class="plain" href="#profile">Back to my profile</a>':mine.length?`<div id="sharing"></div>`:'<a class="primary" href="#today">Play today</a>'}
-      ${mine.length?`<h2>Daily scores</h2><div class="history">${mine.map(r=>`<div>${icon(r.exercise)}<b>${library[r.exercise].title}</b><span>${date(r.day)}</span><strong>${resultText({...r,valid:true})}</strong></div>`).join('')}</div>`:''}
+      ${mine.length?`<h2>Daily scores</h2><div class="history">${mine.map(r=>`<div>${icon(r.exercise)}<b>${library[r.exercise].title} <small>v${r.version}</small></b><span>${date(r.day)}</span><strong>${resultText({...r,valid:true})}</strong></div>`).join('')}</div>`:''}
     </section>`;
     const slider=$('#timeline'),replay=$('#replay');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -65,8 +65,8 @@ export function drawProfile(state,key){
       const value=item=>item?item.value+(metric==='accuracy'?'%':''):'—';
       $('tbody').innerHTML=ids.map(id=>`<tr><td>${library[id].short}</td><td>${value(sets[0][id])}</td><td>${key?value(sets[1][id]):sets[0][id]?.n??'—'}</td></tr>`).join('');
       $('#context').textContent=metric==='rank'?
-        'Percentiles compare a score with players on that same challenge. Ties share a midpoint. Ranks appear ten minutes after the UTC day ends if ten or more players scored.':
-        'Accuracy depends on the task. Two-Back uses balanced accuracy. Timed arithmetic and symbols count attempts. A higher percentage on one exercise doesn’t imply a stronger ability.';
+        'Percentiles compare a score with players on that same challenge. Ties share a midpoint. Ranks appear ten minutes after the UTC day ends if ten or more players qualified. Faster times rank higher in Symbol Match.':
+        'Accuracy depends on the task. Two-Back uses balanced accuracy. Timed arithmetic and symbols count attempts. Symbol Match ranks faster correct response times higher. A higher percentage on one exercise doesn’t imply a stronger ability.';
       const start=performance.now(),from=prev;
       cancelAnimationFrame(animation);
       function paint(now){

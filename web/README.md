@@ -21,8 +21,14 @@ Open [the local game](http://127.0.0.1:4187/). Local play uses the local D1 data
 - A UTC week has seven shuffled tasks. The launch week starts December 21, 2026. The next Monday cannot repeat Sunday. The first start pins the day's items and ordering in D1.
 - Everyone playing the same day receives the same stimuli. A browser gets a single timed daily round. Refreshing resumes the running clock. Practice uses new seeds and stays separate from daily scores.
 - An empty response set is unscored. The Worker checks submitted answers, timestamps and trial order and computes the result. It accepts delayed submissions for up to ten minutes, capped at ten minutes after midnight UTC. Retries return the original result. This is a casual game with client-side input timing. Browser storage can be cleared, and public code and visible stimuli make cheating possible.
-- Accuracy and same-edition percentile charts use up to four recent eligible results per exercise, within the last 365 scored dailies. A percentile is 100 × (lower scores + half the ties) / players, available for settled editions with at least ten scores. No rank is assigned to missing plays. The percentile group consists of participating browsers.
+- Accuracy and same-edition percentile charts use up to four recent eligible results of the same task version per exercise, within the last 365 scored dailies. A percentile is 100 × (worse scores + half the ties) / players, available for settled editions with at least ten scores. Shorter median times rank higher for Symbol Match. Other games rank higher scores first. No rank is assigned to missing plays. The percentile group consists of participating browsers.
 - The Science tab gives task instructions, scoring and paper links. All exercises are custom adaptations. Individual differences in device, experience, and question difficulty influence scores. No diagnostic interpretation or general training benefit is established.
+
+## Protocol revisions
+
+The [research audit](../docs/research-audit.md) describes the previous beta. Current versions are in [model.mjs](public/model.mjs). The Science tab describes the revised protocols, sources and eligibility rules. The Worker keeps each submitted result in the game record and leaves the ranking score null for excluded attempts. Interrupted rounds never qualify. The client estimates prompt onset during the rendering frame, so timing still depends on the display and input device.
+
+The beta retains old records. A public launch reset is a separate decision. Changing task versions alone does not reset a browser identity, historical rows or comparison links.
 
 ## Data and sharing
 

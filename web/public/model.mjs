@@ -49,7 +49,24 @@ export function trajectory(seed,round) {
   return frames;
 }
 
-export const stepMs={tracking:16000,pictures:3000,memory:1750};
+export const stepMs={tracking:16000,memory:1750};
+
+// A response advances a picture after at least 500 ms. Misses use all 3 s.
+// Derive the same clock on replay, on refresh, and when scoring on the Worker.
+export function pictureTurn(answers,elapsed){
+  let start=0,i=0;
+  for(const a of answers){
+    start+=(a.i-i)*3000;
+    start=Math.max(start+500,a.t);
+    i=a.i+1;
+  }
+  const skipped=Math.max(0,Math.min(50-i,Math.floor((elapsed-start)/3000)));
+  return {i:i+skipped,start:start+skipped*3000};
+}
+export function pictureEnd(answers){
+  return pictureTurn(answers,150000).start;
+}
+export const versions={rotation:2,words:3,math:2,tracking:3,memory:2,symbols:2,pictures:4};
 
 // An early answer advances a rotation pair. A late response can never revive a missed pair.
 export function rotationTurn(answers,elapsed) {
@@ -65,11 +82,13 @@ export function rotationTurn(answers,elapsed) {
 export function profile(history,through,metric) {
   const byTask={};
   for(const r of history){
-    if(r.day>through || r[metric]==null)continue;
+    if(r.day>through||r.eligible===false)continue;
     (byTask[r.exercise]??=[]).push(r);
   }
   return Object.fromEntries(Object.entries(byTask).map(([k,rows])=>{
-    const last=rows.sort((a,b)=>b.day.localeCompare(a.day)).slice(0,4);
+    rows.sort((a,b)=>b.day.localeCompare(a.day));
+    const last=rows.filter(r=>r.version===rows[0].version&&r[metric]!=null).slice(0,4);
+    if(!last.length)return [k,null];
     return [k,{n:last.length,value:Math.round(last.reduce((sum,r)=>sum+r[metric],0)/last.length)}];
-  }));
+  }).filter(([,item])=>item));
 }

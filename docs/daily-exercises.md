@@ -58,21 +58,21 @@ The scores here describe performance on a task. The seven skills overlap. Treat 
 
 **Play.** Tap whenever a pattern matches the pattern two positions earlier. Report hits and false alarms. For the running score, average the hit rate and the correct rejection rate, giving matches and nonmatches equal weight.
 
-**Research.** Start with [Kirchner, 1958](https://pubmed.ncbi.nlm.nih.gov/13539317/). The [Cognition battery paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC4691281/) describes a fractal variant. A [NASA study](https://ntrs.nasa.gov/api/citations/20190025239/downloads/20190025239.pdf#page=2) used 62 patterns with 15 matches and 1.75 seconds per image. The proposed scoring rule is a product choice.
+**Research.** Start with [Kirchner, 1958](https://pubmed.ncbi.nlm.nih.gov/13539317/). The [Cognition battery paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC4691281/) describes a fractal variant. A [NASA study](https://ntrs.nasa.gov/api/citations/20190025239/downloads/20190025239.pdf#page=2) used 62 patterns with 15 matches and 1.75 seconds per image. The same report describes balanced accuracy on page 4.
 
 **Design check.** Balance near-matches one and three steps back. Pilot visually distinct patterns. A player who never taps would receive 50% balanced accuracy. Treat an unresponsive run as incomplete.
 
 ### 6. Symbol matching · 90 seconds
 
-**Play.** Use a visible key to match six symbols to three possible numbers. Keep the key fixed for that day. Report correct matches and errors. For the proposed points system, subtract half a point per wrong answer so random three-way taps have zero expected gain.
+**Play.** Use a visible key to match six symbols to three possible numbers. Keep the key fixed for that day. Report correct matches and errors. Use median correct response time in milliseconds as the primary score. Lower is faster.
 
-**Research.** [Singh et al., 2023](https://www.jmir.org/2023/1/e45028/) describe a 90-second digit-symbol matching task and a 30-second version. Their outcome is median correct response time. [Perzl, Riedl & Thomas, 2024](https://journals.sagepub.com/doi/10.1177/10731911231213845) evaluated short smartphone segments of a related substitution task. The points system above would need its own evaluation. Record their timing measure too.
+**Research.** [Singh et al., 2023](https://www.jmir.org/2023/1/e45028/) describe a 90-second digit-symbol matching task and a 30-second version. Their outcome is median correct response time. [Perzl, Riedl & Thomas, 2024](https://journals.sagepub.com/doi/10.1177/10731911231213845) evaluated short smartphone segments of a related substitution task. The web game uses the longer 90-second format with three practice items.
 
 **Design check.** Use original, equally legible glyphs. Balance digit frequencies and compare touch with keyboard play before pooling results.
 
 ### 7. Picture recognition · up to 2½ minutes
 
-**Play.** Watch 50 pictures and tap only when a picture returns. Five scenes appear once, 15 twice and five three times. Mark all 25 repeats, including third appearances. Start with three new scenes and allow at most four consecutive new scenes or four consecutive repeats. Baseline also keeps at least two intervening pictures between appearances of a scene and uses a fixed three-second pace. Score out of 50 by adding correctly identified repeats and correctly ignored new pictures. Also show false alarms.
+**Play.** Watch 50 pictures and tap only when a picture returns. Five scenes appear once, 15 twice and five three times. Mark all 25 repeats, including third appearances. Start with three new scenes and allow at most four consecutive new scenes or four consecutive repeats. Baseline keeps at least two intervening pictures between appearances. Taps advance the image after at least 500 ms. Responses from 300 to 2,900 ms count. Score out of 50 by adding correctly identified repeats and correctly ignored new pictures. Also show false alarms.
 
 **Research.** [Shepard & Teghtsoonian, 1961](https://pubmed.ncbi.nlm.nih.gov/13911664/) is early continuous recognition research. [Ashford et al., 2019](https://journals.sagepub.com/doi/10.3233/JAD-190167) describe an online 50-picture procedure with up to three seconds per image. This round tests recognition over varied gaps, while two-back asks about exactly one position in the recent past.
 

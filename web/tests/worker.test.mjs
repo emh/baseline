@@ -52,11 +52,27 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   const {id,exercise}=a.game;
   const daily=(await db.prepare('SELECT items FROM editions WHERE day=?').bind(today.day).first()).items;
   const data=JSON.parse(daily);
-  const answers={
-    rotation:{i:0,v:0,t:450},words:{i:0,v:data[0]?.word,t:500},memory:{i:2,v:1,t:4000},
-    pictures:{i:0,v:1,t:1000},symbols:{i:0,v:2,t:500},math:{i:0,v:0,t:400},tracking:{i:0,v:[1,2],t:7100}
-  };
-  const body={id,answers:[answers[exercise]]};
+  function perfect(exercise,data){
+    let time=0;
+    return (data.items??data).flatMap((item,i)=>{
+      let t=i*500+450,v;
+      if(exercise==='tracking'){v=item.targets;t=i*16000+7100}
+      if(exercise==='symbols'){v=data.key.indexOf(item)%3;t=i*65+60}
+      if(exercise==='math')v=item.options.indexOf(item.a-item.b);
+      if(exercise==='words')v=item.word;
+      if(exercise==='rotation')v=item.flip;
+      if(exercise==='memory'){
+        if(i<2||data[i-2]!==item)return [];
+        v=1;t=i*1750+500;
+      }
+      if(exercise==='pictures'){
+        if(data.indexOf(item)===i){time+=3000;return []}
+        time+=650;t=time;v=1;
+      }
+      return [{i,v,t,onset:exercise==='pictures'?t-650:t-50}];
+    });
+  }
+  const body={id,answers:perfect(exercise,data),frameMs:17};
   assert.equal((await send('finish',body,other)).status,404);
   const elapse=(key,ms)=>db.prepare('UPDATE games SET start_ms=? WHERE id=?').bind(Date.now()-ms,key).run();
   await elapse(id,duration(exercise));
@@ -74,9 +90,9 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   assert.equal((await call('check',{id:practiceId,i:0,word:scramble})).correct,false);
   assert.equal((await call('finish',{id:practiceId,answers:[]})).game.result.valid,false);
   const blank=await call('start',{mode:'practice',exercise:'pictures'});
-  assert.equal(blank.game.version,3);
+  assert.equal(blank.game.version,4);
   const pictures=blank.game.items;
-  const repeats=pictures.flatMap((id,i)=>pictures.indexOf(id)<i?[{i,t:i*3000+500,v:1}]:[]);
+  const repeats=perfect('pictures',pictures);
   assert.equal(repeats.length,25);
   await elapse(blank.game.id,5000);
   assert.equal((await send('finish',{id:blank.game.id,answers:[]})).status,409);
@@ -86,7 +102,7 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   assert.equal(recall.game.result.score,50);
   const p=await call('start',{mode:'practice',exercise:'math'});
   await elapse(p.game.id,2000);
-  await call('finish',{id:p.game.id,answers:[answers.math]});
+  await call('finish',{id:p.game.id,answers:[{i:0,v:0,t:450}]});
   const {records}=await call('home');
   assert.equal(records.length,1);
   assert.equal(records[0].rank,null);
@@ -99,4 +115,19 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   assert.equal((await send('compare',first,other)).status,404);
   await call('revoke');
   assert.equal((await send('compare',second,other)).status,404);
+
+  // The player is fastest among ten eligible browsers. Exclude a faster
+  // interrupted result and a score from the previous protocol.
+  for(let i=0;i<12;i++){
+    const visitor=i===0?stats.visitor_id:crypto.randomUUID();
+    await db.prepare('INSERT OR IGNORE INTO visitors(id) VALUES(?)').bind(visitor).run();
+    await db.prepare("INSERT INTO games(id,visitor_id,day,exercise,mode,version,start_ms,score,accuracy,interrupted) VALUES(?,?,'2020-01-01','symbols','daily',?,0,?,100,?)")
+      .bind(crypto.randomUUID(),visitor,i===11?1:2,i>=10?300:400+i*10,i===10?1:0).run();
+  }
+  const ranked=(await call('home')).records.find(r=>r.day==='2020-01-01');
+  assert.equal(ranked.rank,95);
+  await elapse(c.game.id,duration(exercise));
+  const interrupted=await call('finish',{...body,id:c.game.id,interrupted:true},other);
+  assert.ok(!interrupted.game.result.eligible);
+  assert.equal((await call('home',{},other)).records.length,0);
 });

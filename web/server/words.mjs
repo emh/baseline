@@ -41,6 +41,8 @@ zipper zombie
 
 const signature=word=>[...word].sort().join('');
 const answers=new Map([...words,...alternatives].map(w=>[w,signature(w)]));
+// The generic vocabulary is shared by every round. No target or edition order.
+export const vocabulary=Array.from(answers.keys()).sort();
 export function accepts(target,input){
   return typeof input==='string'&&answers.has(target)&&answers.get(target)===answers.get(input.toLowerCase());
 }

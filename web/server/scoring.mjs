@@ -1,4 +1,4 @@
-import {rotationTurn,stepMs} from '../public/model.mjs';
+import {rotationTurn,stepMs,pictureTurn,versions} from '../public/model.mjs';
 import {accepts} from './words.mjs';
 import {duration} from '../public/library.mjs';
 
@@ -11,7 +11,11 @@ function median(values) {
   return Math.round((values[(values.length-1)>>1]+values[values.length>>1])/2);
 }
 
-export function score(id,items,answers,elapsed){
+export function score(id,items,answers,elapsed,quality={}){
+  const version=quality.version??versions[id];
+  const current=version===versions[id];
+  const angleTimes={},recognitionTimes=[];
+  let ignored=0;
   const limit=duration(id);
   const n=id==='symbols'?items.items.length:items.length;
   requireAnswer(Array.isArray(answers)&&answers.length<=n);
@@ -22,10 +26,31 @@ export function score(id,items,answers,elapsed){
     const {i,t,v}=a;
     requireAnswer(Number.isInteger(t)&&t>=0&&t>=previous&&t<limit&&t<=elapsed+750);
     if(stepMs[id]) requireAnswer(Math.floor(t/stepMs[id])===i);
+    if(id==='pictures'){
+      if(!current)requireAnswer(Math.floor(t/3000)===i);
+      else{
+        const turn=pictureTurn(answers.slice(0,index),t);
+        const onset=a.onset??turn.start;
+        requireAnswer(Number.isInteger(onset)&&onset>=turn.start);
+        const rt=t-onset;
+        requireAnswer(turn.i===i&&rt>=0&&v===1);
+        if(rt<300||rt>2900){
+          ignored++;
+          previous=t;
+          continue;
+        }
+        if(items.indexOf(items[i])<i)recognitionTimes.push(rt);
+      }
+    }
     if(id==='rotation'){
       const turn=rotationTurn(answers.slice(0,index),t);
       requireAnswer(i===turn.i&&t>=turn.start);
-      if(items[i].flip===v)times.push(t-turn.start);
+      const onset=a.onset??turn.start;
+      requireAnswer(Number.isInteger(onset)&&onset>=turn.start&&onset<=t);
+      if(items[i].flip===v){
+        times.push(t-onset);
+        if(!v)(angleTimes[items[i].angle]??=[]).push(t-onset);
+      }
     }
     if(id==='tracking'){
       requireAnswer(t%16000>=7000&&Array.isArray(v)&&v.length>0&&v.length<=items[i].targets.length&&new Set(v).size===v.length
@@ -34,7 +59,11 @@ export function score(id,items,answers,elapsed){
       requireAnswer(accepts(items[i].word,v));
     }else if(id==='math'||id==='symbols'){
       requireAnswer(i===index&&Number.isInteger(v)&&v>=0&&v<(id==='math'?2:3));
-      if(id==='symbols'&&items.key.indexOf(items.items[i])%3===v)times.push(t-Math.max(0,previous));
+      if(id==='symbols'){
+        const onset=a.onset??Math.max(0,previous);
+        requireAnswer(Number.isInteger(onset)&&onset>=Math.max(0,previous)&&onset<=t);
+        if(items.key.indexOf(items.items[i])%3===v)times.push(t-onset);
+      }
     }else if(id==='rotation')requireAnswer(v===1||v===0);
     else requireAnswer(v===1 && (id!=='memory'||i>=2));
     previous=t;
@@ -71,9 +100,27 @@ export function score(id,items,answers,elapsed){
     ? items.reduce((n,item)=>n+item.targets.length,0)
     : {rotation:24,memory:60,pictures:50,words:20}[id]??answers.length;
   const accuracy=id==='memory'?percent((hits/15+1-falseAlarms/45)/2):percent(correct/Math.max(1,possible));
-  const points={math:correct-wrong,symbols:correct-wrong*.5,memory:accuracy}[id]??correct;
+  const points=id==='symbols'&&current?median(times):
+    ({math:correct-wrong,symbols:correct-wrong*.5,memory:accuracy}[id]??correct);
   const valid=answers.length>0;
-  return {exercise:id,valid,score:valid?points:null,accuracy:valid?accuracy:null,correct:valid?correct:0,
+  // Eligibility affects comparisons only. Always return the actual outcome.
+  let reason=null;
+  if(!valid)reason='No responses recorded.';
+  else if(quality.interrupted)reason='The round was interrupted.';
+  else if(id==='symbols'&&(correct<6||accuracy<50||answers.some(a=>a.onset==null)))
+    reason='Timing requires six correct matches, at least 50% accuracy and complete timing data.';
+  else if(id==='math'&&answers.length<6)reason='Fewer than six problems attempted.';
+  else if(id==='rotation'&&answers.length<6)reason='Fewer than six pairs answered.';
+  else if(id==='memory'&&answers.length<3)reason='Fewer than three responses recorded.';
+  else if(id==='tracking'&&answers.length<6)reason='One or more tracking rounds had no selections.';
+  else if(id==='tracking'&&(!Number.isFinite(quality.frameMs)||quality.frameMs>30))
+    reason='Motion was not smooth enough for a fair comparison.';
+  else if(id==='pictures'&&(hits<15||falseAlarms>=10||accuracy<60))
+    reason='Comparisons require 15 hits, fewer than 10 false alarms and at least 60% accuracy.';
+  const byAngle=Object.entries(angleTimes).map(([angle,values])=>({angle,ms:median(values),n:values.length}));
+  const meanHitMs=recognitionTimes.length?Math.round(recognitionTimes.reduce((a,b)=>a+b,0)/recognitionTimes.length):null;
+  return {exercise:id,version,valid,eligible:!reason,reason,byAngle,meanHitMs,ignored,
+    frameMs:quality.frameMs??null,score:valid?points:null,accuracy:valid?accuracy:null,correct:valid?correct:0,
     possible,wrong,hits,falseAlarms,median:median(times),attempted:answers.length,flags:valid?flags:[]};
 }
 

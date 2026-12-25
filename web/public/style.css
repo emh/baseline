@@ -173,3 +173,18 @@ td:first-child,th:first-child{text-align:left}
   .history svg{width:24px}.profile .actions{justify-content:flex-start}
 }
 #shareUrl{border:1px solid var(--line);border-radius:8px;width:100%;padding:13px;font:14px var(--mono);background:white}
+[hidden]{display:none!important}
+.field .marked:after{outline:2px solid var(--ink);outline-offset:2px}
+.sample{margin:14px auto}
+.key+.choices{margin-top:22px}
+#feedback{margin:20px 0}
+.stage>#step{margin-top:18px}
+.choices button.right{background:#e0f3bd;color:var(--ink);border:2px solid var(--ink)}
+@media(max-height:705px){
+  .sample{width:62px;margin:6px auto}
+  .key svg{width:32px}
+  .key+.choices{margin-top:10px}
+  .choices button{padding:12px 5px}
+  #feedback{margin:10px 0}
+  .equation{padding:4vh 0}
+}

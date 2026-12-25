@@ -1,7 +1,8 @@
 import {library,ids,timeLabel,parts,duration,resultText} from './library.mjs';
 import {icon,illustration,arrow,timer,stack} from './art.mjs';
 import {$,post,date,visit,share,site,toast} from './api.mjs';
-import {play} from './game.mjs';
+import {versions} from './model.mjs';
+import {play,warmup} from './game.mjs';
 import {drawProfile} from './profile.mjs';
 
 const main=$('#main'),dialog=$('#dialog');
@@ -66,16 +67,26 @@ function catalog(){
       ${icon(id)}<div><h3>${library[id].title}</h3><span>${library[id].domain}</span></div>
       <small>${timeLabel(id)}</small>${arrow}</button>`).join('')}</div></section>`;
 }
+const comparisonRules={
+  rotation:'Answer at least six pairs. This is a beta threshold.',
+  words:'Solve at least one word.',
+  math:'Attempt at least six problems. This is a beta threshold.',
+  tracking:'Make a selection in each round. We exclude a round if its average frame interval during motion exceeds 30 ms. This adapts the device check from Singh and colleagues.',
+  memory:'Mark at least three responses. This is a beta threshold.',
+  symbols:'Record at least six correct matches and 50% accuracy with complete timing data. We borrowed these limits from the short version in Singh and colleagues, supplement S2.',
+  pictures:'Following the study, comparisons require at least 15 hits, fewer than ten false alarms and at least 60% correct.'
+};
 function science(selected){
   const list=ids.includes(selected)?[selected,...ids.filter(id=>id!==selected)]:ids;
   main.innerHTML=`<section class="page"><h1>The science</h1>
     <p>These games adapt tasks used in cognitive research. The papers describe the original experiments and related studies. These short web versions haven’t been clinically validated.</p>
+    <p>Beta rules exclude interrupted rounds from profiles. The app also checks response counts, timing and motion quality. You can still see your result. Practice never affects comparisons.</p>
     <p>Repeated play, language, screen size and distractions can change your score. Compare the same exercise over time on the same device.</p>
     <div class="list">${list.map(id=>{
       const x=library[id];
       return `<details ${id===selected?'open':''}><summary class="entry">${icon(id)}<div><h3>${x.title}</h3><span>${x.domain}</span></div><b>+</b></summary>
-        <div class="research"><p>${x.method}</p><h4>How it works · ${timeLabel(id)}</h4><p>${x.intro} ${x.rules}</p>
-          <h4>Scoring</h4><p>${x.score}</p><h4>Research papers</h4>
+        <div class="research"><small>Baseline · Version ${versions[id]}</small><p>${x.method}</p><h4>How it works · ${timeLabel(id)}</h4><p>${x.intro} ${x.rules}</p>
+          <h4>Scoring</h4><p>${x.score}</p><h4>Comparison rules</h4><p>${comparisonRules[id]}</p><h4>Research papers</h4>
           ${x.sources.map(([title,url])=>`<a href="${url}" rel="noopener noreferrer" target="_blank">${title} ↗</a>`).join('')}
           <button class="plain" data-action="info" data-id="${id}">Try in practice →</button>
         </div></details>`;
@@ -85,7 +96,7 @@ function result(game){
   const {exercise:id,mode,result:r}=game;
   const daily=mode==='daily',x=library[id];
   const summary=!r.valid?'This attempt won’t count toward your profile.':
-    id==='rotation'?`${r.attempted} answered${r.median?' · '+(r.median/1000).toFixed(2)+'s median correct time':''}`:
+    id==='rotation'?`${r.attempted} answered${r.median!=null?' · '+r.median+' ms median correct time':''}`:
     id==='words'?`${r.correct} solved · ${20-r.correct} remaining`:
     id==='tracking'?`${r.correct} targets found in 6 rounds`:
     ['memory','pictures'].includes(id)?`${r.hits} matches caught · ${r.falseAlarms} false alarms`:
@@ -93,10 +104,13 @@ function result(game){
   main.innerHTML=`<section class="center results">
     <div class="eyebrow">${daily?date(game.day)+' · Daily challenge':'Practice round'}</div>${icon(id)}
     <h2>${x.title}</h2><h1>${resultText(r)}</h1>
-    <p>${summary}${id==='symbols'&&r.median?' · '+(r.median/1000).toFixed(2)+'s median correct time':''}</p>
+    <p>${summary}${id==='pictures'&&r.meanHitMs?' · '+r.meanHitMs+' ms mean hit time':''}</p>
+    ${r.reason&&r.valid? `<p class="muted">Excluded from comparisons. ${r.reason}</p>`:''}
+    ${id==='pictures'&&r.ignored?`<p class="muted">${r.ignored} taps outside the scoring window</p>`:''}
+    ${id==='rotation'&&r.byAngle?.length?`<details><summary>Correct same-shape times by angle</summary>${r.byAngle.map(row=>`<p>${row.angle}° · ${row.ms} ms median · ${row.n} correct</p>`).join('')}</details>`:''}
     ${r.valid&&['words','rotation'].includes(id)?`<div class="flags">${r.flags.map(f=>`<i class="${f?'hit':''}"></i>`).join('')}</div>`:''}
     <p class="muted">${x.score}</p>
-    <div class="actions">${daily&&r.valid?button(id,'share','Share result'):button(id,'practice','Practice again')}
+    <div class="actions">${daily&&r.eligible?button(id,'share','Share result'):button(id,'practice','Practice again')}
       <button class="plain" data-action="back">${daily?'My profile':'All exercises'}</button></div>
     </section>`;
   $('#main [data-action="back"]').onclick=()=>navigate(daily?'profile':'practice');
@@ -149,8 +163,14 @@ function updateClock(){
     reload().then(render).catch(message).finally(()=>setTimeout(()=>resetting=false,30000));
   }
 }
-async function start(mode,exercise){
+async function start(mode,exercise,ready=false){
   if(starting)return;
+  if(!ready&&['symbols','math'].includes(exercise)&&!(mode==='daily'&&state?.game)){
+    clear();
+    document.body.classList.add('playing');
+    active=warmup(exercise,()=>{render();start(mode,exercise,true)},render);
+    return;
+  }
   starting=true;
   const version=screen;
   if(dialog.open)dialog.close();
@@ -169,7 +189,7 @@ async function start(mode,exercise){
       clear();
       if(mode==='daily'){
         state.game=game;
-        if(game.result.valid&&!state.records.some(r=>r.day===game.day))
+        if(game.result.eligible&&!state.records.some(r=>r.day===game.day))
           state.records.unshift({exercise:game.exercise,day:game.day,version:game.version,score:game.result.score,accuracy:game.result.accuracy,rank:null});
       }
       result(game);

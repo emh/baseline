@@ -1,6 +1,6 @@
-import {$,post,toast} from './api.mjs';
+import {$,post} from './api.mjs';
 import {clock,duration,library} from './library.mjs';
-import {stepMs,trajectory,rotationTurn,range} from './model.mjs';
+import {stepMs,trajectory,rotationTurn,pictureTurn,pictureEnd,range} from './model.mjs';
 import {shape,pattern,glyph,scene} from './art.mjs';
 
 const kinds={memory:'Match',pictures:'Repeat'};
@@ -22,7 +22,12 @@ export function play({game,now},onComplete,onLeave){
   if(daily)try{answers=JSON.parse(localStorage.getItem(storage))||[]}catch{}
   const save=()=>{if(daily)try{localStorage.setItem(storage,JSON.stringify(answers))}catch{}};
   const has=i=>answers.some(a=>a.i===i);
-  let view='',index=-1,frame=0,frames,selected=[],waiting=false,typed=[],pending,done=false;
+  let view='',index=-1,frame=0,frames,selected=[],typed=[],done=false,onset=0;
+  const dictionary=new Set(game.vocabulary);
+  const motion=range(6).map(()=>({frames:0,ms:0}));
+  let lastFrame=null;
+  const pictures=key==='pictures'&&game.version>=4;
+  const paced=stepMs[key]??(key==='pictures'&&!pictures?3000:0);
   let wordIndex=key==='words'?items.findIndex((_,i)=>!has(i)):0;
   const events=new AbortController();
   const listen=(el,event,fn)=>el.addEventListener(event,fn,{signal:events.signal});
@@ -48,17 +53,20 @@ export function play({game,now},onComplete,onLeave){
     if(dialog.open)dialog.close();
   }
   listen($('.exit'),'click',()=>{
-    dialog.innerHTML=`<h2 id="dialog-title">Leave this round?</h2><p>${daily?'The clock will keep running. Come back before time runs out to continue.':'This practice round will end.'}</p>
+    interrupted=true;
+    dialog.innerHTML=`<h2 id="dialog-title">Leave this round?</h2><p>${daily?'The clock keeps running. Interrupted rounds are excluded from comparisons.':'This practice round will end.'}</p>
       <button class="primary" id="stay">Keep playing</button> <button class="plain" id="leave">Leave</button>`;
     dialog.showModal();
     $('#leave').onclick=leave;
     $('#stay').onclick=()=>dialog.close();
   });
+  if(document.hidden)interrupted=true;
   listen(document,'visibilitychange',()=>{if(document.hidden)interrupted=true});
   async function submit(){
     main.innerHTML='<p class="waiting">Scoring your round…</p>';
     try{
-      const data=await post('finish',{id,answers,interrupted});
+      const frameMs=key==='tracking'?Math.max(...motion.map(r=>r.frames?r.ms/r.frames:5000)):undefined;
+      const data=await post('finish',{id,answers,interrupted,frameMs});
       try{localStorage.removeItem(storage)}catch{}
       onComplete(data.game);
     }catch(e){
@@ -73,7 +81,7 @@ export function play({game,now},onComplete,onLeave){
   async function finish(){
     if(done)return;
     stop();
-    if(pending)await pending;
+
     await submit();
   }
   function moveWord(delta){
@@ -90,34 +98,28 @@ export function play({game,now},onComplete,onLeave){
       `<button data-remove="${j}">${word[typed[j]]}</button>`).join('')}</div>
       <div class="letters">${[...word].map((c,j)=>`<button data-letter="${j}" ${typed.includes(j)?'disabled':''}>${c}</button>`).join('')}</div>
       <div class="wordnav"><button data-move="-1">← Back</button><button data-clear>Clear</button><button data-move="1">Skip →</button></div>
-      <p id="hint" role="status">${waiting?'Checking…':'Tap letters or use your keyboard'}</p>`;
+      <p id="hint" role="status">Tap letters or use your keyboard</p>`;
   }
-  async function check(t){
+  function check(t){
     const i=wordIndex,v=typed.map(j=>items[i][j]).join('');
-    waiting=true;
-    drawWord();
-    try{
-      const {correct}=await post('check',{id,i,word:v});
-      if(correct){
-        answers.push({i,v,t});
-        save();
-        moveWord(1);
-      }else{
-        typed=[];
-        if(!done){drawWord();$('#hint').textContent='Try another order or skip.'}
-      }
-    }catch{
+    if(dictionary.has(v)){
+      answers.push({i,v,t});
+      save();
+      moveWord(1);
+      index=-1;
+    }else{
       typed=[];
-      if(!done){drawWord();$('#hint').textContent='Check your connection and try again.'}
-    }finally{waiting=false}
+      drawWord();
+      $('#hint').textContent='Try another order or skip.';
+    }
   }
   function wordInput(data,t){
-    if(waiting)return;
-    if(data.move){moveWord(+data.move);return}
+
+    if(data.move){moveWord(+data.move);index=-1;return}
     if(data.clear!==undefined)typed=[];
     else if(data.remove!==undefined)typed.splice(+data.remove,1);
     else if(data.letter!==undefined&&!typed.includes(+data.letter))typed.push(+data.letter);
-    if(typed.length===6)pending=check(t);
+    if(typed.length===6)check(t);
     else drawWord();
   }
   function respond(data){
@@ -125,7 +127,8 @@ export function play({game,now},onComplete,onLeave){
     if(done||dialog.open||t<0||t>=limit||index<0)return;
     if(key==='words'){wordInput(data,t);return}
     const i=index;
-    if(stepMs[key]&&Math.floor(t/stepMs[key])!==i)return;
+    if(paced&&Math.floor(t/paced)!==i)return;
+    if(pictures&&pictureTurn(answers,t).i!==i)return;
     if(key==='rotation'){
       const turn=rotationTurn(answers,t);
       if(i!==turn.i||t<turn.start)return;
@@ -140,7 +143,7 @@ export function play({game,now},onComplete,onLeave){
       if(selected.length)answers.push({i,v:selected,t});
     }else{
       if(has(i)||key==='memory'&&i<2)return;
-      answers.push({i,v,t});
+      answers.push({i,v,t,...(['symbols','rotation','pictures'].includes(key)?{onset}:{})});
       if(kinds[key]){
         $('#match').disabled=true;
         $('#match').textContent='Marked ✓';
@@ -182,8 +185,8 @@ export function play({game,now},onComplete,onLeave){
         board.innerHTML=`<div class="equation">${item.a} − ${item.b}</div>${choices(item.options)}`;
         break;
       case 'symbols':
-        board.innerHTML=`<div class="key"><b>1</b><b>2</b><b>3</b>${items.key.map(glyph).join('')}</div>
-          <div class="sample">${glyph(items.items[i])}</div>
+        board.innerHTML=`<div class="sample">${glyph(items.items[i])}</div><div class="key"><b>1</b><b>2</b><b>3</b>${items.key.map(glyph).join('')}</div>
+
           <div class="choices">${range(3).map(j=>`<button data-v="${j}">${j+1}</button>`).join('')}</div>`;
         break;
       case 'words':drawWord();break;
@@ -201,10 +204,14 @@ export function play({game,now},onComplete,onLeave){
         break;
     }
   }
-  function track(ms){
+  function track(ms,t){
+    const from=index*16000+2000;
+    const dt=Math.min(from+5000,t)-Math.max(from,lastFrame??t);
+    if(dt>0){motion[index].ms+=dt;motion[index].frames++}
+    lastFrame=t;
     const choose=ms>=7000,watch=ms<2000;
     const count=items[index].targets.length;
-    const line=watch?'Remember the orange dots':choose?`Select dots · ${selected.length} / ${count} · ${Math.ceil((16000-ms)/1000)}s`:'Follow the dots you memorized';
+    const line=watch?'Remember the ringed dots':choose?`Select dots · ${selected.length} / ${count} · ${Math.ceil((16000-ms)/1000)}s`:'Follow the dots you memorized';
     if(cue.textContent!==line)cue.textContent=line;
     const positions=frames[Math.min(300,Math.max(0,Math.floor((ms-2000)*.06)))];
     for(const [j,dot] of board.querySelectorAll('button').entries()){
@@ -217,33 +224,93 @@ export function play({game,now},onComplete,onLeave){
   }
   function tick(){
     const t=elapsed();
-    if(t>=limit)return finish();
+    const end=pictures?pictureEnd(answers):limit;
+    if(t>=end)return finish();
     if(t<0){
       const number=Math.ceil(-t/1000);
       if(view!==-number){
         view=-number;
-        cue.textContent=caption[key]||'Remember the orange dots';
+        cue.textContent=caption[key]||'Remember the ringed dots';
         board.innerHTML=`<div class="countdown">${number}</div>`;
       }
     }else{
-      const turn=key==='rotation'?rotationTurn(answers,t):null;
-      const i=turn?turn.i:stepMs[key]?Math.floor(t/stepMs[key]):key==='words'?wordIndex:answers.length;
+      const turn=key==='rotation'?rotationTurn(answers,t):pictures?pictureTurn(answers,t):null;
+      const i=turn?turn.i:paced?Math.floor(t/paced):key==='words'?wordIndex:answers.length;
+      // A final early tap leaves the last scene visible for its minimum duration.
+      if(pictures&&i===50){index=-1;frame=requestAnimationFrame(tick);return}
       if(i<0||i>=(key==='symbols'?items.items:items).length||key==='words'&&answers.length===20)return finish();
       const next=turn&&t<turn.start?'blank':key+i;
       if(view!==next){
         view=next;
-        if(view==='blank'){index=-1;board.innerHTML=''}
-        else draw(i);
+        if(view==='blank'){index=-1;if(!pictures)board.innerHTML=''}
+        else{
+          draw(i);
+          // Approximate onset in the animation frame that submits the new prompt.
+          onset=elapsed();
+        }
       }
-      if(turn&&index>=0)$('.pairTime div').style.transform='scaleX('+(1-(t-turn.start)/5000)+')';
-      if(key==='tracking')track(t%16000);
-      if(kinds[key])$('.stimulus').style.visibility=t%stepMs[key]<stepMs[key]-100?'visible':'hidden';
+      if(key==='rotation'&&index>=0)$('.pairTime div').style.transform='scaleX('+(1-(t-turn.start)/5000)+')';
+      if(key==='tracking')track(t%16000,t);
+
       meter.style.transform='scaleX('+Math.max(t/limit,task.count&&key!=='words'?i/task.count:0)+')';
-      const time=clock(limit-t);
+      const remaining=key==='rotation'?turn.start+5000+(23-i)*5200-t:end-t;
+      const time=clock(remaining);
       if($('#clock').textContent!==time)$('#clock').textContent=time;
     }
     frame=requestAnimationFrame(tick);
   }
   tick();
+  return stop;
+}
+
+// Familiarization happens before the Worker allocates a timed attempt.
+export function warmup(key,begin,cancel){
+  const symbol=key==='symbols';
+  const examples=[['73 − 28',[45,55],0],['56 − 13',[42,43],1],['82 − 47',[25,35],1]];
+  const events=new AbortController();
+  const main=$('#main');
+  let i=0,answered=false;
+  main.innerHTML=`<section class="arena"><div class="gamehead"><button class="exit" aria-label="Cancel warm-up">×</button>
+    <div><small>Unscored warm-up</small><strong>${library[key].title}</strong></div></div>
+    <div class="stage"><p class="mono" id="step"></p><h2 id="cue">${caption[key]}</h2>
+    <div id="board"></div><p id="feedback" role="status"></p><button class="primary" id="continue" hidden></button></div></section>`;
+  const board=$('#board'),next=$('#continue');
+  const stop=()=>events.abort();
+  $('.exit').onclick=()=>{stop();cancel()};
+  function show(){
+    answered=false;
+    next.hidden=true;
+    $('#step').textContent=(i+1)+' / 3';
+    $('#feedback').textContent='The timer starts after the warm-up.';
+    board.innerHTML=symbol?
+      `<div class="sample">${glyph([4,0,2][i])}</div>
+       <div class="key"><b>1</b><b>2</b><b>3</b>${range(6).map(glyph).join('')}</div>
+       <div class="choices">${range(3).map(j=>`<button data-v="${j}">${j+1}</button>`).join('')}</div>`:
+      `<div class="equation">${examples[i][0]}</div>${choices(examples[i][1])}`;
+  }
+  function choose(v){
+    if(answered)return;
+    answered=true;
+    const right=symbol?[1,0,2][i]:examples[i][2];
+    for(const b of board.querySelectorAll('button')){
+      b.disabled=true;
+      if(+b.dataset.v===right)b.classList.add('right');
+    }
+    $('#feedback').textContent=v===right?'Correct!':'The answer is '+(symbol?right+1:examples[i][1][right])+'.';
+    next.textContent=i===2?'Start timed round':'Next example';
+    next.hidden=false;
+    next.focus({preventScroll:true});
+  }
+  next.onclick=()=>{if(++i<3)show();else{stop();begin()}};
+  board.onclick=e=>{
+    const b=e.target.closest('[data-v]');
+    if(b)choose(+b.dataset.v);
+  };
+  document.addEventListener('keydown',e=>{
+    if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+    const v=(symbol?['1','2','3']:['ArrowLeft','ArrowRight']).indexOf(e.key);
+    if(v>=0){e.preventDefault();choose(v)}
+  },{signal:events.signal});
+  show();
   return stop;
 }

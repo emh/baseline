@@ -52,10 +52,18 @@ export function shape({shape,base,angle,flip},right){
 }
 const glyphs=['M8 16H56L32 56Z M32 8V33','M9 8V52H55V8 M9 30H55','M8 50 32 9 56 50 M19 32H45','M12 8V56 M52 8V56 M12 8 52 56','M8 8H56V56H8Z M8 56 56 8','M8 32H56 M32 8V56 M8 8 56 56'];
 export const glyph=i=>svg(`<path d="${glyphs[i]}" stroke-width="5"/>`);
+// Self-similar branches with silhouette differences independent of hue.
 export function pattern(i){
-  const n=3+i%7;
-  return svg(range(n).map(j=>`<g transform="rotate(${j*360/n} 32 32)">${
-    i>=7?path('M32 5 39 19 32 28 25 19Z',ink):circle(32,14,6,orange)}</g>`).join('')+circle(32,32,5,i>=7?orange:ink));
+  const n=3+i%7,angle=i>=7?54:28;
+  function branch(depth){
+    if(!depth)return i>=7?path('M0 2L-3 -2L0 -6L3 -2Z',ink):circle(0,-2,3,orange);
+    const twig=branch(depth-1);
+    return '<path d="M0 0V-12"/>'+[-angle,angle].map(a=>
+      `<g transform="translate(0 -12) rotate(${a}) scale(.63)">${twig}</g>`).join('');
+  }
+  const arm=branch(3);
+  return svg(range(n).map(j=>`<g transform="translate(32 32) rotate(${360*j/n})">${arm}</g>`).join('')+
+    (i>=7?block(28,28,8,8,ink):circle(32,32,5,orange)));
 }
 export function scene(i){
   const k=Math.floor(i/25);

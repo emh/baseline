@@ -1,8 +1,8 @@
 import {calendar,createSet,exerciseVersion,utc,DAY} from './exercises.mjs';
 import {score,BadAnswers,rank} from './scoring.mjs';
-import {stepMs} from '../public/model.mjs';
+import {stepMs,pictureEnd} from '../public/model.mjs';
 import {duration,ids} from '../public/library.mjs';
-import {accepts} from './words.mjs';
+import {accepts,vocabulary} from './words.mjs';
 
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
@@ -34,15 +34,15 @@ async function visit(db,request,user,body){
 
 async function history(db,user,now){
   const {results}=await db.prepare(
-    "SELECT day,exercise,version,score,accuracy FROM games WHERE visitor_id=? AND mode='daily' AND score IS NOT NULL ORDER BY day DESC LIMIT 365"
+    "SELECT day,exercise,version,score,accuracy FROM games WHERE visitor_id=? AND mode='daily' AND interrupted=0 AND score IS NOT NULL ORDER BY day DESC LIMIT 365"
   ).bind(user).all();
   if(!results.length)return [];
   // One grouped query, scoped to this player's editions. Only settled editions get a rank.
   const {results:ranks}=await db.prepare(
-    "WITH mine AS (SELECT day,exercise,version,score FROM games WHERE visitor_id=? AND mode='daily' AND score IS NOT NULL ORDER BY day DESC LIMIT 365) "+
-    "SELECT m.day,COUNT(*) AS n,SUM(g.score<m.score) AS lower,SUM(g.score=m.score) AS tied FROM mine m "+
+    "WITH mine AS (SELECT day,exercise,version,score FROM games WHERE visitor_id=? AND mode='daily' AND interrupted=0 AND score IS NOT NULL ORDER BY day DESC LIMIT 365) "+
+    "SELECT m.day,COUNT(*) AS n,SUM(CASE WHEN m.exercise='symbols' AND m.version>=2 THEN g.score>m.score ELSE g.score<m.score END) AS lower,SUM(g.score=m.score) AS tied FROM mine m "+
     "JOIN games g ON g.day=m.day AND g.version=m.version AND g.exercise=m.exercise "+
-    "WHERE g.mode='daily' AND g.score IS NOT NULL AND m.day<? GROUP BY m.day"
+    "WHERE g.mode='daily' AND g.interrupted=0 AND g.score IS NOT NULL AND m.day<? GROUP BY m.day"
   ).bind(user,utc(now-grace)).all();
   const percentiles=new Map(ranks.map(r=>[r.day,rank(r.lower,r.tied,r.n)]));
   return results.map(r=>({...r,rank:percentiles.get(r.day)??null}));
@@ -54,6 +54,7 @@ function session(row,items){
   const result=row.result?JSON.parse(row.result):null;
   const data={id,day,mode,exercise,start,result,version:row.version};
   if(!result&&items)data.items=exercise==='words'?items.map(({scramble})=>scramble):items;
+  if(!result&&items&&exercise==='words')data.vocabulary=vocabulary;
   return data;
 }
 
@@ -152,13 +153,15 @@ export async function route(request,db,now=Date.now()){
     return json({correct:accepts(items[body.i]?.word,body.word)});
   }
   if(stepMs[row.exercise]&&elapsed<limit-750)return error('This round is still running.',409);
-  const result=score(row.exercise,items,body.answers,elapsed);
-  // Retain the three scored fields only.
-  const responses=body.answers.map(({i,t,v})=>({i,t,v}));
+  const frameMs=row.exercise==='tracking'&&Number.isFinite(body.frameMs)&&body.frameMs>0?body.frameMs:null;
+  const result=score(row.exercise,items,body.answers,elapsed,{version:row.version,interrupted:!!body.interrupted,frameMs});
+  if(row.exercise==='pictures'&&elapsed<(row.version>=4?pictureEnd(body.answers):limit)-100)
+    return error('This round is still running.',409);
+  const responses=body.answers.map(({i,t,v,onset})=>({i,t,v,onset:Number.isInteger(onset)?onset:undefined}));
   const elapsedMs=Math.min(limit,elapsed);
   const [,read]=await db.batch([
     db.prepare('UPDATE games SET result=?,responses=?,elapsed_ms=?,score=?,accuracy=?,interrupted=?,completed_at=CASE WHEN ? THEN CURRENT_TIMESTAMP END WHERE id=? AND result IS NULL')
-      .bind(JSON.stringify(result),JSON.stringify(responses),elapsedMs,result.score,result.accuracy,body.interrupted?1:0,result.valid?1:0,row.id),
+      .bind(JSON.stringify(result),JSON.stringify(responses),elapsedMs,result.eligible?result.score:null,result.accuracy,body.interrupted?1:0,result.valid?1:0,row.id),
     db.prepare('SELECT * FROM games WHERE id=?').bind(row.id)
   ]);
   return json({game:session(read.results[0])});
