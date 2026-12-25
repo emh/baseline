@@ -8,6 +8,13 @@ const path=(d,fill='none')=>`<path d="${d}" fill="${fill}"/>`;
 const word=(x,y,size,v)=>`<text x="${x}" y="${y}" fill="${ink}" stroke="none" font-family="Helvetica Neue, Arial, sans-serif" font-size="${size}" font-weight="700" text-anchor="middle">${v}</text>`;
 
 const stamp={
+  echo:path('M13 18 45 12 21 48 51 43')+block(5,10,16,16,cream,4)+block(37,4,16,16,orange,4)+block(13,40,16,16,orange,4)+block(43,35,16,16,paper,4),
+  link:path('M24 39 17 46A10 10 0 0 1 4 32L23 13A10 10 0 0 1 37 27Z','#b8a5ff')+path('M40 25 47 18A10 10 0 0 1 60 32L41 51A10 10 0 0 1 27 37Z',cream)+path('M22 42 42 22'),
+  quantity:circle(14,22,8,lime)+circle(17,44,8,lime)+path('M32 7V57')+circle(45,14,6,paper)+circle(53,32,6,paper)+circle(44,50,6,paper),
+  towers:path('M4 57H60M13 7V57M32 23V57M51 39V57')+block(4,40,18,14,orange,4)+block(4,24,18,14,lime,4)+block(23,40,18,14,blue,4),
+  sides:circle(16,30,13,ink)+circle(48,30,13,paper)+path('M42 19V41M48 17V43M54 19V41'),
+  grid:block(5,5,54,54,paper,5)+path('M23 5V59M41 5V59M5 23H59M5 41H59')+circle(14,14,6,blue)+circle(50,32,6,blue)+circle(32,50,6,blue),
+  parallel:path('M4 43 25 6 34 11 13 48Z',blue)+path('M30 53 51 16 60 21 39 58Z',orange),
   rotation:path('M32 4 57 18 57 46 32 60 7 46 7 18Z',orange)+path('M32 4 57 18 32 32 7 18Z',cream)+path('M32 32 57 18V46L32 60Z',ink)+path('M19.5 11 44.5 25 M44.5 11 19.5 25V53 M7 32 32 46'),
   math:block(6,6,52,52,'#ffcc59',8)+path('M13 20H26M19.5 13.5V26.5 M38 20H51 M14 38L25 49M14 49L25 38 M38 40H51M38 47H51'),
   tracking:path('M5 33Q31 2 56 30Q38 60 5 33Z',paper)+circle(31,31,12,lime)+circle(31,31,4,ink)+path('M43 12 46 6M51 17 57 12'),

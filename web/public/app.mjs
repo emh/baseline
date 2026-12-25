@@ -3,6 +3,8 @@ import {icon,illustration,arrow,timer,stack} from './art.mjs';
 import {$,post,date,visit,share,site,toast} from './api.mjs';
 import {versions} from './model.mjs';
 import {play,warmup} from './game.mjs';
+import {drills,trackingLevels} from './drills.mjs';
+import {practice,trackPractice} from './practice.mjs';
 import {drawProfile} from './profile.mjs';
 
 const main=$('#main'),dialog=$('#dialog');
@@ -17,7 +19,56 @@ function openDialog(title,html){
   dialog.innerHTML=`<button class="close" aria-label="Close" data-action="close">×</button><h2 id="dialog-title">${title}</h2>${html}`;
   dialog.showModal();
 }
+const levels={};
+const all={...library,...drills};
+const options=id=>id==='tracking'?trackingLevels:drills[id]?.levels;
+const levelOf=id=>levels[id]??drills[id]?.initial??0;
+function practiceInfo(id){
+  const x=all[id],choices=options(id);
+  const level=levelOf(id),tracking=id==='tracking',n=level+3;
+  const intro=count=>tracking?`Remember the ${count} orange dots. They turn black and move for five seconds. When they stop, select the ${count} you followed.`:x.intro;
+  const score=count=>tracking?`One point per target found, up to ${6*count}. The daily always uses three dots.`:x.score;
+  const difficulty=tracking?'Targets':({echo:'Sequence length',link:'Time per triple',quantity:'Number ratio',sides:'Response rule',grid:'Dots to remember',parallel:'Line length',towers:'Shortest solution'})[id];
+  openDialog(x.title,`<div class="meta"><span>${stack}${x.count} rounds</span></div>
+    <p>${intro(n)}</p><fieldset class="levels"><legend>Difficulty · ${difficulty}</legend>
+    ${choices.map((label,i)=>`<button aria-pressed="${i===level}" data-level="${i}">${label}</button>`).join('')}</fieldset>
+    <p>${x.rules}</p><p class="muted">${score(n)}</p>
+    <div class="actions">${button(id,'practice','Start practice')}<a class="plain" href="#science/${id}">Research ↗</a></div>`);
+  for(const b of dialog.querySelectorAll('[data-level]'))b.onclick=()=>{
+    levels[id]=+b.dataset.level;
+    for(const item of dialog.querySelectorAll('[data-level]'))item.setAttribute('aria-pressed',String(b===item));
+    if(tracking){
+      const count=levelOf(id)+3;
+      dialog.querySelector('p').textContent=intro(count);
+      dialog.querySelector('.muted').textContent=score(count);
+    }
+  };
+}
+function startDrill(id){
+  clear();
+  document.body.classList.add('playing');
+  main.focus();
+  const level=levelOf(id),x=all[id],label=options(id)[level];
+  const done=({value,unit,detail,review=[],lower=false})=>{
+    clear();
+    let record='';
+    if(value!==null)try{
+      const key='baseline.practice.v1.'+id+'.'+level;
+      const old=localStorage.getItem(key);
+      const best=old===null?value:(lower?Math.min:Math.max)(value,+old);
+      localStorage.setItem(key,String(best));
+      record=`<p class="muted">Best on this device · ${best}${unit}</p>`;
+    }catch{}
+    main.innerHTML=`<section class="center results"><div class="eyebrow">Practice · ${label}</div>${icon(id)}
+      <h2>${x.title}</h2><h1>${value===null?'Incomplete':value+unit}</h1><p>${detail}</p>${record}
+      ${review.map(text=>`<p class="muted">${text}</p>`).join('')}
+      <div class="actions">${button(id,'practice','Practice again')}<button class="plain" data-action="info" data-id="${id}">Change difficulty</button></div>
+      <a class="plain" href="#practice">All exercises</a></section>`;
+  };
+  active=id==='tracking'?trackPractice(level,done,render):practice(id,level,done,render);
+}
 function explain(id,daily){
+  if(!daily&&options(id))return practiceInfo(id);
   const x=library[id];
   openDialog(x.title,`${detail(id)}<p>${x.intro}</p><p>${x.rules}</p><p class="muted">${x.score}</p>
     <div class="actions">${daily?dailyButton():button(id,'practice','Start practice')}
@@ -62,10 +113,11 @@ function home(){
   </section>`;
 }
 function catalog(){
+  const group=(heading,keys)=>`<h2 class="groupTitle">${heading}</h2><div class="list">${keys.map(id=>`<button class="entry" data-id="${id}" data-action="info">
+      ${icon(id)}<div><h3>${all[id].title}</h3><span>${all[id].domain}</span></div>
+      <small>${drills[id]?.time??timeLabel(id)}</small>${arrow}</button>`).join('')}</div>`;
   main.innerHTML=`<section class="page"><h1>Practice</h1><p>Play as often as you like. Practice rounds stay out of your daily profile.</p>
-    <div class="list">${ids.map(id=>`<button class="entry" data-id="${id}" data-action="info">
-      ${icon(id)}<div><h3>${library[id].title}</h3><span>${library[id].domain}</span></div>
-      <small>${timeLabel(id)}</small>${arrow}</button>`).join('')}</div></section>`;
+    ${group('New in practice',Object.keys(drills))}${group('Daily exercises',ids)}</section>`;
 }
 const comparisonRules={
   rotation:'Answer at least six pairs. This is a beta threshold.',
@@ -77,16 +129,17 @@ const comparisonRules={
   pictures:'Following the study, comparisons require at least 15 hits, fewer than ten false alarms and at least 60% correct.'
 };
 function science(selected){
-  const list=ids.includes(selected)?[selected,...ids.filter(id=>id!==selected)]:ids;
+  const keys=Object.keys(all);
+  const list=keys.includes(selected)?[selected,...keys.filter(id=>id!==selected)]:keys;
   main.innerHTML=`<section class="page"><h1>The science</h1>
     <p>These games adapt tasks used in cognitive research. The papers describe the original experiments and related studies. These short web versions haven’t been clinically validated.</p>
     <p>Beta rules exclude interrupted rounds from profiles. The app also checks response counts, timing and motion quality. You can still see your result. Practice never affects comparisons.</p>
     <p>Repeated play, language, screen size and distractions can change your score. Compare the same exercise over time on the same device.</p>
     <div class="list">${list.map(id=>{
-      const x=library[id];
+      const x=all[id];
       return `<details ${id===selected?'open':''}><summary class="entry">${icon(id)}<div><h3>${x.title}</h3><span>${x.domain}</span></div><b>+</b></summary>
-        <div class="research"><small>Baseline · Version ${versions[id]}</small><p>${x.method}</p><h4>How it works · ${timeLabel(id)}</h4><p>${x.intro} ${x.rules}</p>
-          <h4>Scoring</h4><p>${x.score}</p><h4>Comparison rules</h4><p>${comparisonRules[id]}</p><h4>Research papers</h4>
+        <div class="research"><small>${drills[id]?'Practice only':'Baseline · Version '+versions[id]}</small><p>${x.method}</p><h4>How it works · ${drills[id]?.time??timeLabel(id)}</h4><p>${x.intro} ${x.rules}</p>
+          <h4>Scoring</h4><p>${x.score}</p><h4>Comparison rules</h4><p>${comparisonRules[id]??'Practice only. Each difficulty has a separate best on this device.'}</p><h4>Research papers</h4>
           ${x.sources.map(([title,url])=>`<a href="${url}" rel="noopener noreferrer" target="_blank">${title} ↗</a>`).join('')}
           <button class="plain" data-action="info" data-id="${id}">Try in practice →</button>
         </div></details>`;
@@ -165,6 +218,7 @@ function updateClock(){
 }
 async function start(mode,exercise,ready=false){
   if(starting)return;
+  if(mode==='practice'&&options(exercise))return startDrill(exercise);
   if(!ready&&['symbols','math'].includes(exercise)&&!(mode==='daily'&&state?.game)){
     clear();
     document.body.classList.add('playing');

@@ -43,3 +43,7 @@ The private Anagramish analytics Worker reads aggregates through its `BASELINE_D
 3. The Anagramish deployment discovers the production D1 binding by name. Redeploy that project's analytics Worker if the database is replaced.
 
 `public/library.mjs` contains the sources, rules and UI labels. `server/exercises.mjs` generates the stimuli. `public/model.mjs` provides the shared timing and motion rules. `server/scoring.mjs` scores the responses. The two apps share no personal data.
+
+## Practice previews
+
+The seven preview games in `public/drills.mjs` and the three Object Tracking practice levels run in the browser. They keep separate personal bests per level in local storage and do not create Worker sessions. Practice tracking reuses the daily animation with fresh paths. The daily Worker allowlist, scoring, schedule and profile remain independent. Missing Link uses a shuffled bank of 40 triples, five per round. Its answer list is curated and may miss alternative solutions.

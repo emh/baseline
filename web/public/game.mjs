@@ -12,7 +12,7 @@ const caption={
   symbols:'Choose the matching column.'
 };
 
-export function play({game,now},onComplete,onLeave){
+export function play({game,now,localFinish},onComplete,onLeave){
   const {id,exercise:key,items,mode}=game;
   const task=library[key],limit=duration(key),daily=mode==='daily';
   const origin=performance.now()+game.start-now;
@@ -35,7 +35,7 @@ export function play({game,now},onComplete,onLeave){
   const main=$('#main');
   main.innerHTML=`<section class="arena">
     <div class="gamehead"><button class="exit" aria-label="Leave round">×</button>
-      <div><small>${daily?'Daily':'Practice'}</small><strong>${task.title}</strong></div><b id="clock">${clock(limit)}</b>
+      <div><small>${daily?'Daily':localFinish?'Practice · '+items[0].targets.length+' dots':'Practice'}</small><strong>${task.title}</strong></div><b id="clock">${clock(limit)}</b>
     </div>
     <div class="meter"><div></div></div>
     <div class="stage"><div id="step" class="mono"></div><h2 id="cue"></h2><div id="board"></div></div>
@@ -83,6 +83,7 @@ export function play({game,now},onComplete,onLeave){
     if(done)return;
     stop();
 
+    if(localFinish)return localFinish(answers);
     await submit();
   }
   function moveWord(delta){
