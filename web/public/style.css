@@ -110,9 +110,9 @@ kbd{font:14px var(--mono);border:1px solid #16161140;border-radius:6px;padding:2
 #match{width:220px;font-size:20px}
 #match:disabled{background:#e3e2d9}
 .field{width:min(89vw,58vh,500px);aspect-ratio:1;position:relative;border:1px solid var(--line);border-radius:18px;margin:auto;background:white}
-.field button{position:absolute;width:13.8%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
-.field button:after{content:"";background:var(--ink);width:75%;aspect-ratio:1;border-radius:50%}
-.field .marked:after{background:var(--hot)}
+.field svg{position:absolute;inset:0;height:100%;fill:var(--ink);pointer-events:none}
+.field .marked{fill:var(--hot)}
+.field button{appearance:none;position:absolute;width:13.8%;height:13.8%;border-radius:50%;transform:translate(-50%,-50%)}
 .letters{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
 .letters>*{display:grid;place-items:center;aspect-ratio:.85;background:#ffbb95;border-radius:9px;border:1px solid #dc8866;font-weight:650;font-size:clamp(24px,6vw,42px);text-transform:uppercase}
 .letters :disabled{opacity:.2}
@@ -174,7 +174,6 @@ td:first-child,th:first-child{text-align:left}
 }
 #shareUrl{border:1px solid var(--line);border-radius:8px;width:100%;padding:13px;font:14px var(--mono);background:white}
 [hidden]{display:none!important}
-.field .marked:after{outline:2px solid var(--ink);outline-offset:2px}
 .sample{margin:14px auto}
 .key+.choices{margin-top:22px}
 #feedback{margin:20px 0}

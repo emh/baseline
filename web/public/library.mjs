@@ -30,7 +30,7 @@ export const library = {
   tracking: {
     title:'Object Tracking', short:'Tracking', domain:'Visual attention', seconds:96, count:6, unit:'rounds',
     goal:'Can you keep track of three dots as they move through a crowd?',
-    intro:'Remember the three ringed dots. They turn black and move for five seconds. When they stop, select the three you followed.',
+    intro:'Remember the three orange dots. They turn black and move for five seconds. When they stop, select the three you followed.',
     rules:'You have nine seconds to choose. Tap a dot again to change your selection. Each round moves faster.',
     score:'One point for each target found, up to 18. Partial selections count. Unselected targets earn zero.',
     method:'Pylyshyn and Storm introduced multiple object tracking. Singh and colleagues used five targets in the short test. We adapted the six three-target rounds from their longer test, with our own motion paths and selection time. We highlight three of 12 dots for two seconds. Screen size can affect performance.',

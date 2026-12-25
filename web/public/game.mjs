@@ -26,6 +26,7 @@ export function play({game,now},onComplete,onLeave){
   const dictionary=new Set(game.vocabulary);
   const motion=range(6).map(()=>({frames:0,ms:0}));
   let lastFrame=null;
+  let paintedPositions,paintedSelection;
   const pictures=key==='pictures'&&game.version>=4;
   const paced=stepMs[key]??(key==='pictures'&&!pictures?3000:0);
   let wordIndex=key==='words'?items.findIndex((_,i)=>!has(i)):0;
@@ -138,7 +139,7 @@ export function play({game,now},onComplete,onLeave){
     if(key==='tracking'){
       if(t%16000<7000)return;
       if(selected.includes(v))selected=selected.filter(x=>x!==v);
-      else if(selected.length<items[i].targets.length)selected.push(v);
+      else if(selected.length<items[i].targets.length)selected=[...selected,v];
       if(has(i))answers.pop();
       if(selected.length)answers.push({i,v:selected,t});
     }else{
@@ -200,7 +201,12 @@ export function play({game,now},onComplete,onLeave){
       case 'tracking':
         frames=trajectory(item.path,i);
         selected=answers.find(a=>a.i===i)?.v??[];
-        board.innerHTML=`<div class="field">${range(12).map(j=>`<button data-v="${j}" aria-label="Dot ${j+1}"></button>`).join('')}</div>`;
+        // Paint the whole moving field in SVG, independent of native button layout.
+        board.innerHTML=`<div class="field">
+          <svg viewBox="0 0 1000 1000" aria-hidden="true">${frames[0].map(()=>
+            '<circle r="51.75"/>').join('')}</svg>
+          ${frames[300].map(([x,y],j)=>`<button hidden style="left:${x*100}%;top:${y*100}%" data-v="${j}" aria-label="Dot ${j+1}"></button>`).join('')}
+        </div>`;
         break;
     }
   }
@@ -211,15 +217,23 @@ export function play({game,now},onComplete,onLeave){
     lastFrame=t;
     const choose=ms>=7000,watch=ms<2000;
     const count=items[index].targets.length;
-    const line=watch?'Remember the ringed dots':choose?`Select dots · ${selected.length} / ${count} · ${Math.ceil((16000-ms)/1000)}s`:'Follow the dots you memorized';
+    const line=watch?'Remember the orange dots':choose?`Select dots · ${selected.length} / ${count} · ${Math.ceil((16000-ms)/1000)}s`:'Follow the dots you memorized';
     if(cue.textContent!==line)cue.textContent=line;
     const positions=frames[Math.min(300,Math.max(0,Math.floor((ms-2000)*.06)))];
-    for(const [j,dot] of board.querySelectorAll('button').entries()){
+    const marks=watch?items[index].targets:choose?selected:null;
+    if(positions===paintedPositions&&marks===paintedSelection)return;
+    paintedPositions=positions;
+    paintedSelection=marks;
+    for(const [j,dot] of board.querySelectorAll('circle').entries()){
       const [x,y]=positions[j];
-      dot.style.transform='translate(-50%,-50%)';
-      dot.style.left=x*100+'%';dot.style.top=y*100+'%';
-      dot.disabled=!choose;
-      dot.classList.toggle('marked',watch&&items[index].targets.includes(j)||choose&&selected.includes(j));
+      dot.setAttribute('transform',`translate(${x*1000} ${y*1000})`);
+      dot.classList.toggle('marked',!!marks?.includes(j));
+    }
+    if(choose){
+      for(const [j,button] of board.querySelectorAll('button').entries()){
+        button.hidden=false;
+        button.setAttribute('aria-pressed',String(selected.includes(j)));
+      }
     }
   }
   function tick(){
@@ -230,7 +244,7 @@ export function play({game,now},onComplete,onLeave){
       const number=Math.ceil(-t/1000);
       if(view!==-number){
         view=-number;
-        cue.textContent=caption[key]||'Remember the ringed dots';
+        cue.textContent=caption[key]||'Remember the orange dots';
         board.innerHTML=`<div class="countdown">${number}</div>`;
       }
     }else{
