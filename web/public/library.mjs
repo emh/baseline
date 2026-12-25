@@ -57,7 +57,7 @@ export const library = {
   pictures: {
     title:'Picture Recall', short:'Pictures', domain:'Recognition memory', seconds:150, count:50, unit:'pictures',
     goal:'Which scenes have you already seen in this round?',
-    intro:'Watch the pictures. Tap Repeat whenever an exact picture appears for the second time. Let new pictures pass.',
+    intro:'Tap Repeat the second time you see a scene. Look at the object, the landscape and where the sun is. You can ignore colour.',
     rules:'Use the button or space bar to mark repeats. Each picture stays on screen for three seconds. Each one returns exactly once.',
     score:'One point per repeat caught and per new picture correctly ignored. You need at least one response to score.',
     method:'Continuous recognition research asks whether an item has appeared before. Our version uses original illustrated scenes, 25 first appearances and 25 repeats at a fixed pace. It does not reproduce a clinical test.',

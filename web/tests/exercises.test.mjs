@@ -87,6 +87,16 @@ test('math answer positions, distractors and borrowing are independently balance
     assert.equal(subset.filter(({a,b})=>a%10<b%10).length,9);
   }
 });
+test('Picture Recall is playable without colour in every round',()=>{
+  const geometry=id=>scene(id).replace(/#[0-9a-f]{6}/gi,'#000000');
+  for(let seed=0;seed<500;seed++){
+    const items=createSet('pictures',seed);
+    const shapes=items.map(geometry);
+    assert.equal(new Set(shapes).size,25);
+    const taps=shapes.flatMap((shape,i)=>shapes.indexOf(shape)<i?[{i,t:i*3000+500,v:1}]:[]);
+    assert.equal(score('pictures',items,taps,duration('pictures')).score,50);
+  }
+});
 test('recognition tasks use distinct stimuli and tested repeat counts',()=>{
   assert.equal(new Set(Array.from({length:225},(_,i)=>scene(i))).size,225);
   assert.equal(new Set(Array.from({length:14},(_,i)=>pattern(i))).size,14);

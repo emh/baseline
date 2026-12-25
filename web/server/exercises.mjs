@@ -105,7 +105,10 @@ export function createSet(id,seed,day,version=2){
     }
     case 'pictures': {
       // Repeat gaps vary. Keep the same number of first sightings in every edition.
-      const pool=shuffle(range(225),rand).slice(0,25);
+      // Each group of five IDs shares its geometry. Pick layouts without
+      // replacement before adding a decorative sky colour to each one.
+      const pool=version===1?shuffle(range(225),rand).slice(0,25)
+        :shuffle(range(45),rand).slice(0,25).map(layout=>layout*5+rand(5));
       const items=[],pending=[];
       while(items.length<50){
         const eligible=pending.filter(v=>items.length-items.indexOf(v)>=3);

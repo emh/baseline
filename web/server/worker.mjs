@@ -69,7 +69,7 @@ async function loadItems(db,row){
 async function startGame(db,user,body,today,now){
   const practice=body.mode==='practice';
   const exercise=practice?body.exercise:today.exercise;
-  const version=['words','tracking'].includes(exercise)?2:1;
+  const version=['words','tracking','pictures'].includes(exercise)?2:1;
   if(!ids.includes(exercise)||!['daily','practice'].includes(body.mode))return error('Choose a valid exercise.');
   if(!practice&&body.day!==today.day)return error('A new daily challenge is available. Reload to play.',409);
   await db.prepare('INSERT OR IGNORE INTO visitors(id) VALUES(?)').bind(user).run();
