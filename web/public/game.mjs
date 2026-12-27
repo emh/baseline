@@ -35,7 +35,7 @@ export function play({game,now,localFinish},onComplete,onLeave){
   const main=$('#main');
   main.innerHTML=`<section class="arena">
     <div class="gamehead"><button class="exit" aria-label="Leave round">×</button>
-      <div><small>${daily?'Daily':localFinish?'Practice · '+items[0].targets.length+' dots':'Practice'}</small><strong>${task.title}</strong></div><b id="clock">${clock(limit)}</b>
+      <div><small>${daily?'Daily':'Practice'}</small><strong>${task.title}</strong></div><b id="clock">${clock(limit)}</b>
     </div>
     <div class="meter"><div></div></div>
     <div class="stage"><div id="step" class="mono"></div><h2 id="cue"></h2><div id="board"></div></div>
@@ -218,7 +218,7 @@ export function play({game,now,localFinish},onComplete,onLeave){
     lastFrame=t;
     const choose=ms>=7000,watch=ms<2000;
     const count=items[index].targets.length;
-    const line=watch?'Remember the orange dots':choose?`Select dots · ${selected.length} / ${count} · ${Math.ceil((16000-ms)/1000)}s`:'Follow the dots you memorized';
+    const line=watch?`Remember ${count} orange dots`:choose?`Select dots · ${selected.length} / ${count} · ${Math.ceil((16000-ms)/1000)}s`:`Follow ${count} dots`;
     if(cue.textContent!==line)cue.textContent=line;
     const positions=frames[Math.min(300,Math.max(0,Math.floor((ms-2000)*.06)))];
     const marks=watch?items[index].targets:choose?selected:null;

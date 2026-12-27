@@ -29,11 +29,11 @@ export const library = {
   },
   tracking: {
     title:'Object Tracking', short:'Tracking', domain:'Visual attention', seconds:96, count:6, unit:'rounds',
-    goal:'Can you keep track of three dots as they move through a crowd?',
-    intro:'Remember the three orange dots. They turn black and move for five seconds. When they stop, select the three you followed.',
-    rules:'You have nine seconds to choose. Tap a dot again to change your selection. Each round moves faster.',
-    score:'One point for each target found, up to 18. Partial selections count. Unselected targets earn zero.',
-    method:'Pylyshyn and Storm introduced multiple object tracking. Singh and colleagues used five targets in the short test. We adapted the six three-target rounds from their longer test, with our own motion paths and selection time. We highlight three of 12 dots for two seconds. Screen size can affect performance.',
+    goal:'Can you keep track of up to five dots as they move through a crowd?',
+    intro:'Remember the orange dots. You start with three targets. Each round has three, four or five targets, with each count appearing twice.',
+    rules:'The dots turn black and move for five seconds. When they stop, you have nine seconds to select the ones you followed. Tap a dot again to change your selection. Each round moves faster.',
+    score:'One point for each target found, up to 24. Partial selections count. Unselected targets earn zero.',
+    method:'Pylyshyn and Storm introduced multiple object tracking. Singh and colleagues used separate blocks of three, four and five targets in the full test and five targets in the short test. We intermix the three counts in six rounds with our own paths and selection time. Each round starts with a two-second cue among 12 dots. Screen size can affect performance.',
     sources:[['Pylyshyn & Storm · 1988','https://pubmed.ncbi.nlm.nih.gov/3153671/'],['Singh et al. · 2023','https://www.jmir.org/2023/1/e45028/']]
   },
   memory: {
@@ -79,6 +79,6 @@ export const clock = ms => {
 export function resultText(r) {
   if(!r.valid)return 'No responses';
   if(r.exercise==='symbols'&&r.version>=2)return r.score==null?'No correct matches':r.score+' ms';
-  const max={rotation:24,words:20,tracking:r.possible??(r.version===1?30:18),pictures:50}[r.exercise];
+  const max={rotation:24,words:20,tracking:r.possible??(r.version===1?30:r.version>=4?24:18),pictures:50}[r.exercise];
   return max ? r.score+' / '+max : r.exercise==='memory' ? r.score+'%' : r.score+' pts';
 }

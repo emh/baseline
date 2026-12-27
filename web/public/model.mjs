@@ -19,6 +19,15 @@ export function shuffle(list,rand) {
 }
 export const range=n=>Array.from({length:n},(_,i)=>i);
 
+// Each load appears once at the slower speeds and once at the faster speeds.
+export function trackingSet(rand){
+  const first=[3,...shuffle([4,5],rand)],second=shuffle([3,4,5],rand);
+  if(second[0]===first[2])[second[0],second[1]]=[second[1],second[0]];
+  return [...first,...second].map(count=>({
+    path:rand(2**31),targets:shuffle(range(12),rand).slice(0,count)
+  }));
+}
+
 // Keep all items for each edition in the same normalized square across screen sizes.
 export function trajectory(seed,round) {
   const rand=random(seed);
@@ -66,7 +75,7 @@ export function pictureTurn(answers,elapsed){
 export function pictureEnd(answers){
   return pictureTurn(answers,150000).start;
 }
-export const versions={rotation:2,words:3,math:2,tracking:3,memory:2,symbols:2,pictures:4};
+export const versions={rotation:2,words:3,math:2,tracking:4,memory:2,symbols:2,pictures:4};
 
 // An early answer advances a rotation pair. A late response can never revive a missed pair.
 export function rotationTurn(answers,elapsed) {

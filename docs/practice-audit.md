@@ -24,7 +24,7 @@
 
 ## Changes after review
 
-The revised Practice catalog keeps a difficulty selector only for Object Tracking. Same / Opposite follows the mixed format described above. The table describes the earlier release.
+The revised Practice catalog uses a single format per game. Object Tracking version 4 starts with three targets, then varies the count so each half includes three, four and five once. Both daily and practice games score up to 24 hits. Interleaving the counts is a Baseline adaptation. Same / Opposite follows the mixed format described above. The table describes the earlier release.
 
 - Echo Path starts at two taps and presents two forward sequences at each length. One success advances the player. Two failures end play. The result is the longest exact reproduction, up to nine taps. The layout, paths, cue and ten-second recall deadline remain custom.
 - Missing Link keeps the 30-second condition. Dot Memory keeps three dots. These retain the bests for the respective unchanged conditions.

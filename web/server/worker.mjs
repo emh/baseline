@@ -86,8 +86,8 @@ async function startGame(db,user,body,today,now){
   const insert=practice
     ?db.prepare("INSERT INTO games(id,visitor_id,day,exercise,mode,version,practice_seed,start_ms) VALUES(?,?,?,?,'practice',?,?,?)")
         .bind(id,user,today.day,exercise,version,crypto.randomUUID(),now+3000)
-    :db.prepare("INSERT OR IGNORE INTO games(id,visitor_id,day,exercise,mode,version,start_ms) SELECT ?,?,day,exercise,'daily',?,? FROM editions WHERE day=?")
-        .bind(id,user,version,now+3000,today.day);
+    :db.prepare("INSERT OR IGNORE INTO games(id,visitor_id,day,exercise,mode,version,start_ms) SELECT ?,?,day,exercise,'daily',version,? FROM editions WHERE day=?")
+        .bind(id,user,now+3000,today.day);
   const select=practice?db.prepare('SELECT * FROM games WHERE id=?').bind(id):
     db.prepare("SELECT * FROM games WHERE visitor_id=? AND day=? AND mode='daily'").bind(user,today.day);
   const [,read]=await db.batch([insert,select]);

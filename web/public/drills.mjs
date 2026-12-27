@@ -66,7 +66,6 @@ export const drills={
     sources:[['Beard et al. · 2019','https://ntrs.nasa.gov/api/citations/20190025239/downloads/20190025239.pdf#page=2']]
   }
 };
-export const trackingLevels=['3 dots','4 dots','5 dots'];
 
 // One answer (or slash-separated alternatives) followed by three clues.
 export const triples=`

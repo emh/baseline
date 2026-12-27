@@ -1,4 +1,4 @@
-import {random,shuffle,range,versions} from '../public/model.mjs';
+import {random,shuffle,range,trackingSet,versions} from '../public/model.mjs';
 import {ids} from '../public/library.mjs';
 import {words,accepts} from './words.mjs';
 
@@ -116,6 +116,7 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
       });
     }
     case 'tracking':
+      if(version>=4)return trackingSet(rand);
       return range(6).map(()=>({path:rand(2**31),targets:shuffle(range(12),rand).slice(0,version===1?5:3)}));
     case 'memory': {
       const targets=new Set(shuffle(range(60),rand).slice(0,15).map(i=>i+2));

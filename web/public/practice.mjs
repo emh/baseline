@@ -1,5 +1,5 @@
 import {$} from './api.mjs';
-import {random,range,shuffle} from './model.mjs';
+import {random,range,shuffle,trackingSet} from './model.mjs';
 import {clock} from './library.mjs';
 import {play} from './game.mjs';
 import {drills,alignments,sequences,endOfSpan,triples,comparisons,cloud,puzzles,move,capacity,distance,errorDegrees,mixedDots,dotVisibleMs,dotTrialMs,dotResponse} from './drills.mjs';
@@ -25,14 +25,13 @@ function linkSet(rand){
   return items;
 }
 
-// Extra tracking loads use the same animation, timing and selection code as the daily.
-export function trackPractice(level,finish,leave){
-  const rand=random(crypto.randomUUID()),n=3+level;
-  const items=range(6).map(()=>({path:rand(2**31),targets:shuffle(range(12),rand).slice(0,n)}));
+export function trackPractice(finish,leave){
+  const items=trackingSet(random(crypto.randomUUID()));
+  const possible=sum(items.map(item=>item.targets.length));
   const game={id:crypto.randomUUID(),mode:'practice',exercise:'tracking',items,start:3000};
   return play({game,now:0,localFinish:answers=>{
     const hits=sum(answers.map(({i,v})=>v.filter(j=>items[i].targets.includes(j)).length));
-    finish({value:hits,unit:' / '+6*n,detail:'Targets found in six rounds'});
+    finish({value:hits,unit:' / '+possible,detail:'Targets found in six rounds'});
   }},null,leave);
 }
 

@@ -74,7 +74,7 @@ test('every generated task is reproducible and has a perfect response sequence',
     }
     const result=score(id,set,answers,duration(id));
     assert.equal(result.accuracy,100,id);
-    assert.equal(result.score,{rotation:24,words:20,math:96,tracking:18,memory:100,pictures:50,symbols:50}[id]);
+    assert.equal(result.score,{rotation:24,words:20,math:96,tracking:24,memory:100,pictures:50,symbols:50}[id]);
     assert.equal(score(id,set,[],duration(id)).score,null);
     assert.throws(()=>score(id,set,[answers[0],answers[0]],duration(id)),BadAnswers);
   }
@@ -159,8 +159,8 @@ test('alternate anagrams receive credit and only matching letter sets count',()=
   assert.ok(accepts('nights','things'));
 });
 
-test('tracking caps selections at three while old games still score out of 30',()=>{
-  for(const [version,count] of [[1,5],[2,3]]){
+test('older tracking protocols keep their original targets and scores',()=>{
+  for(const [version,count] of [[1,5],[2,3],[3,3]]){
     const items=createSet('tracking',10,undefined,version);
     assert.ok(items.every(item=>item.targets.length===count));
     const result=score('tracking',items,[{i:0,v:items[0].targets,t:8000}],96000);
@@ -211,4 +211,27 @@ test('comparison eligibility and measured correct latency',()=>{
   assert.equal(score('tracking',dots,taps,96000,{frameMs:17}).eligible,true);
   const history=[1,2].map(version=>({day:'2026-12-0'+version,version,exercise:'math',accuracy:version*40}));
   assert.equal(profile(history,'2026-12-02','accuracy').math.value,80);
+});
+
+test('tracking opens with three and mixes every load once per half',()=>{
+  const orders=new Set();
+  for(let seed=0;seed<100;seed++){
+    const items=createSet('tracking',seed);
+    const counts=items.map(item=>item.targets.length);
+    orders.add(counts.join());
+    assert.equal(counts[0],3);
+    assert.deepEqual(counts.slice(0,3).sort(),[3,4,5]);
+    assert.deepEqual(counts.slice(3).sort(),[3,4,5]);
+    assert.notEqual(counts[2],counts[3]);
+    const answers=items.map(({targets},i)=>({i,t:i*16000+7500,v:targets}));
+    const result=score('tracking',items,answers,96000,{frameMs:17});
+    assert.equal(result.possible,24);
+    assert.equal(result.score,24);
+    assert.equal(result.eligible,true);
+    for(const {i,t,v} of answers){
+      const extra=Array.from({length:12},(_,n)=>n).find(n=>!v.includes(n));
+      assert.throws(()=>score('tracking',items,[{i,t,v:[...v,extra]}],96000),BadAnswers);
+    }
+  }
+  assert(orders.size>1);
 });
