@@ -2,7 +2,7 @@ import {$} from './api.mjs';
 import {random,range,shuffle} from './model.mjs';
 import {clock} from './library.mjs';
 import {play} from './game.mjs';
-import {drills,triples,comparisons,cloud,puzzles,move,capacity,distance,errorDegrees} from './drills.mjs';
+import {drills,alignments,sequences,endOfSpan,triples,comparisons,cloud,puzzles,move,capacity,distance,errorDegrees,mixedDots,dotVisibleMs,dotTrialMs,dotResponse} from './drills.mjs';
 
 const sum=a=>a.reduce((s,v)=>s+v,0);
 const choice=(value,label,extra='')=>`<button data-pick="${value}" ${extra}>${label}</button>`;
@@ -36,28 +36,29 @@ export function trackPractice(level,finish,leave){
   }},null,leave);
 }
 
-export function practice(id,level,finish,leave){
+export function practice(id,finish,leave){
   const task=drills[id],rand=random(crypto.randomUUID());
   const main=$('#main'),dialog=$('#dialog'),events=new AbortController();
   const listen=(el,name,fn)=>el.addEventListener(name,fn,{signal:events.signal});
   const mix=list=>shuffle(list,rand);
   const deck=({
     link:()=>linkSet(rand),
-    towers:()=>puzzles(level,rand),
-    quantity:()=>comparisons(level,rand),
-    sides:()=>mix(range(20)).map(n=>({side:n%2,opposite:level===2?n%4>=2:level===1})),
-    echo:()=>range(8).map(i=>mix(range(9)).slice(0,3+2*level+Math.floor(i/4))),
-    grid:()=>range(2).map(()=>mix(range(25)).slice(0,level+2)),
-    parallel:()=>range(12).map(()=>{const angle=rand(90)*2;return {angle,start:(angle+20+rand(71)*2)%180}})
+    towers:()=>puzzles(rand),
+    quantity:()=>comparisons(rand),
+    sides:()=>mixedDots(rand),
+    echo:()=>sequences(rand),
+    grid:()=>range(2).map(()=>mix(range(25)).slice(0,3)),
+    parallel:()=>alignments(rand)
   })[id]();
   main.innerHTML=`<section class="arena drill ${id}">
     <div class="gamehead"><button class="exit" aria-label="Leave practice">×</button>
-      <div><small>Practice · ${task.levels[level]}</small><strong>${task.title}</strong></div><b id="clock"></b></div>
+      <div><small>Practice · ${task.format}</small><strong>${task.title}</strong></div><b id="clock"></b></div>
     <div class="meter"><div></div></div><div id="step" class="mono"></div>
     <h2 id="cue"></h2><div id="board"></div><p class="muted" id="note" aria-live="polite"></p>
   </section>`;
   const board=$('#board'),cue=$('#cue'),meter=$('.meter div'),note=$('#note');
   let index=-1,frame,deadline,timeout,onPick,hold,repeat,stopped=false;
+  let signal,early=0,wrong=0;
   let points=0,completed=0,extra=0,letters=0;
   const measures=[],review=[];
   function release(){clearTimeout(hold);clearInterval(repeat)}
@@ -72,6 +73,10 @@ export function practice(id,level,finish,leave){
   }
   function tick(){
     const ms=deadline-performance.now();
+    if(signal&&ms<=dotTrialMs-dotVisibleMs){
+      signal.remove();
+      signal=null;
+    }
     if(ms<=0)timeout();
     else if($('#clock').textContent&&$('#clock').textContent!==clock(ms))$('#clock').textContent=clock(ms);
     if(!stopped)frame=requestAnimationFrame(tick);
@@ -111,12 +116,19 @@ export function practice(id,level,finish,leave){
   function end(){
     stop();
     const result={value:points,unit:' / '+task.count,detail:'Correct',review};
-    if(id==='echo')result.detail='Exact sequences';
+    if(id==='echo'){
+      result.unit=' taps';
+      result.detail='Longest exact sequence · '+index+' sequences played';
+    }
     if(id==='link')result.detail='Triples solved';
     if(id==='towers')result.detail=`Optimal solutions · ${completed} completed · ${extra} extra moves on completed puzzles`;
     if(id==='sides'&&measures.length){
       const sorted=measures.sort((a,b)=>a-b),m=sorted.length/2;
       result.detail=Math.round((sorted[Math.floor(m)]+sorted[Math.ceil(m)-1])/2)+' ms median correct time';
+    }
+    if(id==='sides'){
+      const missed=task.count-points-wrong-early;
+      result.detail=[points?result.detail:'No correct choices',wrong+' wrong',early+' early',missed+' missed'].join(' · ');
     }
     if(id==='grid'||id==='parallel'){
       result.lower=true;
@@ -134,13 +146,15 @@ export function practice(id,level,finish,leave){
     wait(delay,next);
   }
   function next(){
-    if(++index===task.count)return end();
+    index++;
+    if(index===task.count||id==='echo'&&endOfSpan(index,points))return end();
     $('#step').textContent=(index+1)+' / '+task.count;
     meter.style.transform='scaleX('+(index+1)/task.count+')';
     board.innerHTML='';note.textContent='';
     ({echo,link,quantity,towers,sides,grid,parallel})[id](deck[index]);
   }
   function echo(path){
+    $('#step').textContent=path.length+' taps · Attempt '+(index%2+1)+' of 2';
     cue.textContent='Watch the sequence';
     board.innerHTML='<div class="echoes">'+cells(9,()=> '')+'</div>';
     const buttons=board.querySelectorAll('button');
@@ -158,7 +172,7 @@ export function practice(id,level,finish,leave){
         taps.push(+v);buttons[v].textContent=taps.length;
         if(taps.length===path.length){
           const correct=taps.every((n,i)=>path[i]===n);
-          if(correct)points++;
+          if(correct)points=path.length;
           feedback(correct?'Exact match':'Different order');
         }
       });
@@ -178,7 +192,7 @@ export function practice(id,level,finish,leave){
       review.push(clues.join(' · ')+' — '+answer);
       feedback((ok?'Correct · ':'Answer · ')+answer,1350);
     }
-    wait([30000,20000,10000][level],()=>reveal(false),v=>{
+    wait(30000,()=>reveal(false),v=>{
       if(v==='skip')return reveal(false);
       if(answers.includes(box.value.trim().toUpperCase()))return reveal(true);
       note.textContent='Try another word';box.select();
@@ -201,20 +215,25 @@ export function practice(id,level,finish,leave){
       wait(2000,()=>choose(-1),choose);
     },choose);
   }
-  function sides({side,opposite}){
-    cue.textContent=['Choose the same side','Choose the opposite side','Solid same · Striped opposite'][level];
+  function sides(trial){
+    cue.textContent='Solid same · Striped opposite';
     board.innerHTML=`<div class="clouds"><div></div><div></div></div>${directions}`;
-    board.firstElementChild.children[side].innerHTML=`<i class="signal ${opposite?'striped':''}"></i>`;
-    const start=performance.now();
-    wait(2000,()=>feedback('Too slow',450),v=>{
-      const ok=+v===(opposite?1-side:side);
-      if(ok){points++;measures.push(performance.now()-start)}
-      feedback(ok?'Correct':'Other side',450);
+    board.firstElementChild.children[trial.side].innerHTML=`<i class="signal ${trial.opposite?'striped':''}"></i>`;
+    signal=board.querySelector('.signal');
+    wait(dotTrialMs,next,v=>{
+      onPick=null;
+      const ms=performance.now()-start;
+      const response=dotResponse(trial,+v,ms);
+      if(response==='early')early++;
+      if(response==='wrong')wrong++;
+      if(response==='correct'){points++;measures.push(ms)}
     });
+    const start=deadline-dotTrialMs;
+    $('#clock').textContent='';
   }
-  function towers({start,goal}){
+  function towers({start,goal,minimum}){
     let current=start,from=null,moves=0;
-    cue.textContent='Match in '+(level+3)+' moves';
+    cue.textContent='Match in '+minimum+' moves';
     board.innerHTML=`<div class="mono">Goal</div><div class="towerset goal">${capacity.map((_,i)=>stack(goal,i)).join('')}</div>
       <div class="mono" id="moves"></div><div class="towerset playset"></div>`;
     function paint(){
@@ -234,9 +253,9 @@ export function practice(id,level,finish,leave){
       }
       paint();
       if(current.join('/')===goal.join('/')){
-        completed++;extra+=moves-level-3;
-        if(moves===level+3)points++;
-        feedback(moves===level+3?'Optimal solution':'Solved in '+moves+' moves',1100);
+        completed++;extra+=moves-minimum;
+        if(moves===minimum)points++;
+        feedback(moves===minimum?'Optimal solution':'Solved in '+moves+' moves',1100);
       }
     });
   }
@@ -284,11 +303,11 @@ export function practice(id,level,finish,leave){
       });
     }
   }
-  function parallel({angle,start}){
+  function parallel({angle,start,scale}){
     let turn=start;
     cue.textContent='Make the lines parallel';
     const line=(x,length,a)=>`<line x1="${x-length}" x2="${x+length}" y1="80" y2="80" transform="rotate(${a} ${x} 80)"/>`;
-    board.innerHTML=`<svg class="angles" viewBox="0 0 320 160">${line(80,66,angle)+line(240,[66,43,22][level],turn)}</svg>
+    board.innerHTML=`<svg class="angles" viewBox="0 0 320 160">${line(80,66,angle)+line(240,66*scale,turn)}</svg>
       <div class="choices">${choice(0,'↶','data-hold aria-label="Counterclockwise"')}${choice(1,'↷','data-hold aria-label="Clockwise"')}</div>${confirm()}`;
     wait(15000,()=>feedback('Time’s up'),v=>{
       if(v==='ok'){

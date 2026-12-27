@@ -46,4 +46,4 @@ The private Anagramish analytics Worker reads aggregates through its `BASELINE_D
 
 ## Practice previews
 
-The seven preview games in `public/drills.mjs` and the three Object Tracking practice levels run in the browser. They keep separate personal bests per level in local storage and do not create Worker sessions. Practice tracking reuses the daily animation with fresh paths. The daily Worker allowlist, scoring, schedule and profile remain independent. Missing Link uses a shuffled bank of 40 triples, five per round. Its answer list is curated and may miss alternative solutions.
+The seven preview games in `public/drills.mjs` and the three Object Tracking practice levels run in the browser. Only tracking offers a level selector. These games keep personal bests by protocol and tracking load in local storage and do not create Worker sessions. Practice tracking reuses the daily animation with fresh paths. The daily Worker allowlist, scoring, schedule and profile remain independent. Missing Link uses a shuffled bank of 40 triples, five per round. Its answer list is curated and may miss alternative solutions.

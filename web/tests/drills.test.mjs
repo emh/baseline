@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {random,range} from '../public/model.mjs';
 import {ids} from '../public/library.mjs';
-import {drills,puzzles,paths,move,cloud,comparisons,distance,errorDegrees,triples} from '../public/drills.mjs';
+import {drills,sequences,endOfSpan,alignments,puzzles,paths,move,cloud,comparisons,distance,errorDegrees,triples,mixedDots,dotResponse} from '../public/drills.mjs';
 
 test('practice stays separate from the seven daily tasks',()=>{
   assert.equal(ids.length,7);
   assert.equal(Object.keys(drills).length,7);
   for(const [id,x] of Object.entries(drills)){
     assert(!ids.includes(id));
-    assert.equal(x.levels.length,3);
+    assert(x.format);
     assert(x.sources[0][1].startsWith('https://'));
   }
   assert.equal(new Set(triples.map(t=>t.answers[0])).size,triples.length);
@@ -22,23 +22,27 @@ test('each tower puzzle has the requested shortest path',()=>{
   assert.equal(move(['A','B','C'],0,2),null);
   assert.deepEqual(move(['AB','C',''],0,2),['A','C','B']);
   for(const level of range(3)){
-    const set=puzzles(level,random(level));
-    assert.equal(set.length,4);
-    for(const {start,goal} of set){
+    const set=puzzles(random(level));
+    assert.deepEqual(set.map(p=>p.minimum),[2,3,4,5]);
+    for(const {start,goal,minimum} of set){
       const matches=state=>state.join('/')===goal.join('/');
-      for(const d of range(level+3))assert(!paths(start,d).some(matches));
-      assert(paths(start,level+3).some(matches));
+      for(const d of range(minimum))assert(!paths(start,d).some(matches));
+      assert(paths(start,minimum).some(matches));
     }
   }
 });
 test('dot comparisons balance sides and area without overlapping',()=>{
   for(const level of range(3)){
-    const rand=random('dots'+level),set=comparisons(level,rand);
+    const rand=random('dots'+level),set=comparisons(rand);
     assert.equal(set.length,40);
+    const ratios=set.map(t=>Math.max(...t.counts)/Math.min(...t.counts));
+    assert.equal(new Set(ratios).size,10);
+    assert.equal(Math.min(...ratios),1.12);
+    assert.equal(Math.max(...ratios),2);
     for(const side of [0,1])for(const equal of [false,true])
       assert.equal(set.filter(t=>t.answer===side&&t.equalTotal===equal).length,10);
     for(const {counts,answer,equalTotal} of set){
-      assert.equal(counts[answer]/counts[1-answer],[2,1.5,1.2][level]);
+      assert(counts[answer]>counts[1-answer]);
       for(const n of counts){
         assert(n>=5&&n<=32);
         const area=(equalTotal?Math.min(...counts):n)*11;
@@ -59,4 +63,37 @@ test('orientation wraps at 180 and grid error pairs each position once',()=>{
   assert.equal(errorDegrees(-90,180),90);
   assert.equal(distance([0,15,24],[24,0,15]),0);
   assert.equal(distance([0,4],[1,2]),3);
+});
+
+test('Same / Opposite mixes both rules and excludes anticipations and late choices',()=>{
+  const trials=mixedDots(random('mixed'));
+  assert.equal(trials.length,20);
+  for(const side of [0,1])for(const opposite of [false,true]){
+    assert.equal(trials.filter(t=>t.side===side&&t.opposite===opposite).length,5);
+    const trial={side,opposite},correct=opposite?1-side:side;
+    assert.equal(dotResponse(trial,correct,199),'early');
+    assert.equal(dotResponse(trial,correct,201),'correct');
+    assert.equal(dotResponse(trial,1-correct,500),'wrong');
+    assert.equal(dotResponse(trial,correct,1249),'correct');
+    assert.equal(dotResponse(trial,correct,1250),'missed');
+  }
+});
+
+test('Echo advances after one match and stops after two misses at the same length',()=>{
+  const deck=sequences(random('echo'));
+  assert.deepEqual(deck.map(s=>s.length),[2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9]);
+  assert(deck.every(s=>new Set(s).size===s.length));
+  assert.equal(endOfSpan(0,0),false);
+  assert.equal(endOfSpan(1,0),false);
+  assert.equal(endOfSpan(2,0),true);
+  assert.equal(endOfSpan(2,2),false);
+  assert.equal(endOfSpan(3,2),false);
+  assert.equal(endOfSpan(4,2),true);
+  assert.equal(endOfSpan(4,3),false);
+});
+test('Parallel presents three trials at each relative length',()=>{
+  const trials=alignments(random('parallel'));
+  assert.equal(trials.length,12);
+  for(const length of [1.73,3.46,5.19,6.06])
+    assert.equal(trials.filter(t=>t.scale===length/6.06).length,3);
 });

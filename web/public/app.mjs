@@ -19,26 +19,24 @@ function openDialog(title,html){
   dialog.innerHTML=`<button class="close" aria-label="Close" data-action="close">×</button><h2 id="dialog-title">${title}</h2>${html}`;
   dialog.showModal();
 }
-const levels={};
+let trackingLevel=0;
 const all={...library,...drills};
-const options=id=>id==='tracking'?trackingLevels:drills[id]?.levels;
-const levelOf=id=>levels[id]??drills[id]?.initial??0;
+const isDrill=id=>id==='tracking'||Object.hasOwn(drills,id);
 function practiceInfo(id){
-  const x=all[id],choices=options(id);
-  const level=levelOf(id),tracking=id==='tracking',n=level+3;
+  const x=all[id];
+  const tracking=id==='tracking',n=trackingLevel+3;
   const intro=count=>tracking?`Remember the ${count} orange dots. They turn black and move for five seconds. When they stop, select the ${count} you followed.`:x.intro;
   const score=count=>tracking?`One point per target found, up to ${6*count}. The daily always uses three dots.`:x.score;
-  const difficulty=tracking?'Targets':({echo:'Sequence length',link:'Time per triple',quantity:'Number ratio',sides:'Response rule',grid:'Dots to remember',parallel:'Line length',towers:'Shortest solution'})[id];
-  openDialog(x.title,`<div class="meta"><span>${stack}${x.count} rounds</span></div>
-    <p>${intro(n)}</p><fieldset class="levels"><legend>Difficulty · ${difficulty}</legend>
-    ${choices.map((label,i)=>`<button aria-pressed="${i===level}" data-level="${i}">${label}</button>`).join('')}</fieldset>
+  openDialog(x.title,`<div class="meta"><span>${stack}${id==='echo'?'Up to 16 sequences':x.count+' rounds'}</span></div>
+    <p>${intro(n)}</p>${tracking?`<fieldset class="levels"><legend>Difficulty · Targets</legend>
+    ${trackingLevels.map((label,i)=>`<button aria-pressed="${i===trackingLevel}" data-level="${i}">${label}</button>`).join('')}</fieldset>`:''}
     <p>${x.rules}</p><p class="muted">${score(n)}</p>
     <div class="actions">${button(id,'practice','Start practice')}<a class="plain" href="#science/${id}">Research ↗</a></div>`);
   for(const b of dialog.querySelectorAll('[data-level]'))b.onclick=()=>{
-    levels[id]=+b.dataset.level;
+    trackingLevel=+b.dataset.level;
     for(const item of dialog.querySelectorAll('[data-level]'))item.setAttribute('aria-pressed',String(b===item));
     if(tracking){
-      const count=levelOf(id)+3;
+      const count=trackingLevel+3;
       dialog.querySelector('p').textContent=intro(count);
       dialog.querySelector('.muted').textContent=score(count);
     }
@@ -48,12 +46,14 @@ function startDrill(id){
   clear();
   document.body.classList.add('playing');
   main.focus();
-  const level=levelOf(id),x=all[id],label=options(id)[level];
+  const x=all[id],tracking=id==='tracking';
+  const level=tracking?trackingLevel:x.recordSlot??0;
+  const label=tracking?trackingLevels[level]:x.format;
   const done=({value,unit,detail,review=[],lower=false})=>{
     clear();
     let record='';
     if(value!==null)try{
-      const key='baseline.practice.v1.'+id+'.'+level;
+      const key=`baseline.practice.v${x.practiceVersion??1}.${id}.${level}`;
       const old=localStorage.getItem(key);
       const best=old===null?value:(lower?Math.min:Math.max)(value,+old);
       localStorage.setItem(key,String(best));
@@ -62,13 +62,13 @@ function startDrill(id){
     main.innerHTML=`<section class="center results"><div class="eyebrow">Practice · ${label}</div>${icon(id)}
       <h2>${x.title}</h2><h1>${value===null?'Incomplete':value+unit}</h1><p>${detail}</p>${record}
       ${review.map(text=>`<p class="muted">${text}</p>`).join('')}
-      <div class="actions">${button(id,'practice','Practice again')}<button class="plain" data-action="info" data-id="${id}">Change difficulty</button></div>
+      <div class="actions">${button(id,'practice','Practice again')}<button class="plain" data-action="info" data-id="${id}">${tracking?'Change difficulty':'How to play'}</button></div>
       <a class="plain" href="#practice">All exercises</a></section>`;
   };
-  active=id==='tracking'?trackPractice(level,done,render):practice(id,level,done,render);
+  active=id==='tracking'?trackPractice(level,done,render):practice(id,done,render);
 }
 function explain(id,daily){
-  if(!daily&&options(id))return practiceInfo(id);
+  if(!daily&&isDrill(id))return practiceInfo(id);
   const x=library[id];
   openDialog(x.title,`${detail(id)}<p>${x.intro}</p><p>${x.rules}</p><p class="muted">${x.score}</p>
     <div class="actions">${daily?dailyButton():button(id,'practice','Start practice')}
@@ -139,7 +139,7 @@ function science(selected){
       const x=all[id];
       return `<details ${id===selected?'open':''}><summary class="entry">${icon(id)}<div><h3>${x.title}</h3><span>${x.domain}</span></div><b>+</b></summary>
         <div class="research"><small>${drills[id]?'Practice only':'Baseline · Version '+versions[id]}</small><p>${x.method}</p><h4>How it works · ${drills[id]?.time??timeLabel(id)}</h4><p>${x.intro} ${x.rules}</p>
-          <h4>Scoring</h4><p>${x.score}</p><h4>Comparison rules</h4><p>${comparisonRules[id]??'Practice only. Each difficulty has a separate best on this device.'}</p><h4>Research papers</h4>
+          <h4>Scoring</h4><p>${x.score}</p><h4>Comparison rules</h4><p>${comparisonRules[id]??'Practice only. Best scores stay on this device.'}</p><h4>Research papers</h4>
           ${x.sources.map(([title,url])=>`<a href="${url}" rel="noopener noreferrer" target="_blank">${title} ↗</a>`).join('')}
           <button class="plain" data-action="info" data-id="${id}">Try in practice →</button>
         </div></details>`;
@@ -218,7 +218,7 @@ function updateClock(){
 }
 async function start(mode,exercise,ready=false){
   if(starting)return;
-  if(mode==='practice'&&options(exercise))return startDrill(exercise);
+  if(mode==='practice'&&isDrill(exercise))return startDrill(exercise);
   if(!ready&&['symbols','math'].includes(exercise)&&!(mode==='daily'&&state?.game)){
     clear();
     document.body.classList.add('playing');
