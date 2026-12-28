@@ -2,12 +2,12 @@
 export const library = {
   rotation: {
     title:'Mental Rotation', short:'Rotation', domain:'Spatial reasoning', seconds:125, count:24, unit:'pairs',
-    goal:'Can you tell a rotated shape from its mirror image?',
-    intro:'Imagine turning the shape on the left to match the one on the right. If it fits, choose Same. If you also need to flip it, choose Mirror.',
-    rules:'You get five seconds per pair. Choose once to move on. Use the left and right arrow keys or tap the buttons.',
+    goal:'Can you tell a rotated 3D shape from its mirror image?',
+    intro:'Imagine holding the left object. You can spin it like a clock hand or turn it in depth like a revolving door. Choose Same if it can match the right object. Choose Mirror if it takes a reflection.',
+    rules:'Some pairs have no turn. You get five seconds per pair. Choose once to move on. Use the left and right arrow keys or tap the buttons.',
     score:'One point per correct pair. Unanswered pairs count as misses. The overall median uses correct answers. The angle breakdown uses correct Same pairs only.',
-    method:'Shepard and Metzler studied 3D objects. Cooper studied flat shapes and their reflections. Our custom 2D task combines those ideas. It balances four angles and two answers, scores accuracy and allows 200 ms between answered pairs.',
-    sources:[['Shepard & Metzler · 1971','https://pubmed.ncbi.nlm.nih.gov/5540314/'],['Cooper · 1975','https://www.sciencedirect.com/science/article/pii/0010028575900031']]
+    method:'We follow Shepard and Metzler’s ten-cube objects with three right-angle bends and both kinds of rotation. Our 24 pairs use original structures and six angles from 0° to 180°. The study used 1,600 pairs and examined response time by angle. We add a five-second deadline and score accuracy.',
+    sources:[['Shepard & Metzler · 1971','https://pubmed.ncbi.nlm.nih.gov/5540314/'],['Full paper · 1971','https://facultypsy.hope.edu/psychlabs/exp/rotate/readings/ShepardMetzler_1971.pdf']]
   },
   words: {
     title:'Anagrams', short:'Anagrams', domain:'Verbal problem solving', seconds:120, count:20, unit:'words',

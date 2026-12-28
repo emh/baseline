@@ -239,3 +239,8 @@ td:first-child,th:first-child{text-align:left}
  .drill .meter{margin:12px 0}.drill #cue{margin:8px auto 12px}.clues{margin:14px auto}
  .towerset{margin:6px auto 12px}
 }
+
+.turnTimes summary{cursor:pointer;font-weight:600}
+.turnTimes table{width:100%;margin:14px auto 6px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.turnTimes th,.turnTimes td{padding:6px;border-bottom:1px solid var(--line)}
+.turnTimes caption,.turnTimes small{color:var(--muted);font-size:14px}

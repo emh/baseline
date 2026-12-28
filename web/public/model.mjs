@@ -75,7 +75,7 @@ export function pictureTurn(answers,elapsed){
 export function pictureEnd(answers){
   return pictureTurn(answers,150000).start;
 }
-export const versions={rotation:2,words:3,math:2,tracking:4,memory:2,symbols:2,pictures:4};
+export const versions={rotation:3,words:3,math:2,tracking:4,memory:2,symbols:2,pictures:4};
 
 // An early answer advances a rotation pair. A late response can never revive a missed pair.
 export function rotationTurn(answers,elapsed) {

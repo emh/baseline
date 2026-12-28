@@ -130,6 +130,16 @@ function science(selected){
         </div></details>`;
     }).join('')}</div></section>`;
 }
+function rotationBreakdown(r){
+  if(!r.byAngle?.length)return '';
+  if(!r.rotationTimes)return `<details><summary>Correct same-shape times by angle</summary>${r.byAngle.map(row=>`<p>${row.angle}° · ${row.ms} ms median · ${row.n} correct</p>`).join('')}</details>`;
+  const time=(angle,axis)=>r.rotationTimes.find(t=>t.angle===angle&&t.axis===axis)?.ms??'—';
+  return `<details class="turnTimes"><summary>Response time by angle</summary>
+    <table><caption>Correct Same answers · milliseconds</caption>
+      <thead><tr><th>Turn</th><th>On the page</th><th>In depth</th></tr></thead>
+      <tbody>${r.byAngle.map(({angle})=>`<tr><th scope="row">${angle}°</th><td>${time(angle,'plane')}</td><td>${time(angle,'depth')}</td></tr>`).join('')}</tbody>
+    </table><small>One Same pair per cell. A dash means missed or incorrect.</small></details>`;
+}
 function result(game){
   const {exercise:id,mode,result:r}=game;
   const daily=mode==='daily',x=library[id];
@@ -145,7 +155,7 @@ function result(game){
     <p>${summary}${id==='pictures'&&r.meanHitMs?' · '+r.meanHitMs+' ms mean hit time':''}</p>
     ${r.reason&&r.valid? `<p class="muted">Excluded from comparisons. ${r.reason}</p>`:''}
     ${id==='pictures'&&r.ignored?`<p class="muted">${r.ignored} taps outside the scoring window</p>`:''}
-    ${id==='rotation'&&r.byAngle?.length?`<details><summary>Correct same-shape times by angle</summary>${r.byAngle.map(row=>`<p>${row.angle}° · ${row.ms} ms median · ${row.n} correct</p>`).join('')}</details>`:''}
+    ${id==='rotation'?rotationBreakdown(r):''}
     ${r.valid&&['words','rotation'].includes(id)?`<div class="flags">${r.flags.map(f=>`<i class="${f?'hit':''}"></i>`).join('')}</div>`:''}
     <p class="muted">${x.score}</p>
     <div class="actions">${daily&&r.eligible?button(id,'share','Share result'):button(id,'practice','Practice again')}

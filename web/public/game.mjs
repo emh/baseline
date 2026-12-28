@@ -1,3 +1,4 @@
+import {cubePair} from './cubes.mjs';
 import {$,post} from './api.mjs';
 import {clock,duration,library} from './library.mjs';
 import {stepMs,trajectory,rotationTurn,pictureTurn,pictureEnd,range} from './model.mjs';
@@ -181,7 +182,7 @@ export function play({game,now,localFinish},onComplete,onLeave){
     cue.textContent=caption[key]||'';
     switch(key){
       case 'rotation':
-        board.innerHTML=`<div class="pair">${shape(item,false)}${shape(item,true)}</div><div class="pairTime"><div></div></div>${choices(['Same','Mirror'])}`;
+        board.innerHTML=`<div class="pair">${item.axis?cubePair(item):shape(item,false)+shape(item,true)}</div><div class="pairTime"><div></div></div>${choices(['Same','Mirror'])}`;
         break;
       case 'math':
         board.innerHTML=`<div class="equation">${item.a} − ${item.b}</div>${choices(item.options)}`;

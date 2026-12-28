@@ -26,9 +26,9 @@ test('a shuffled week covers each exercise with no boundary repeats',()=>{
   }
 });
 
-test('rotation figures are distinct, asymmetric and balanced across angles',()=>{
+test('legacy rotation figures are distinct, asymmetric and balanced across angles',()=>{
   for(let n=0;n<30;n++){
-    const items=createSet('rotation',n);
+    const items=createSet('rotation',n,undefined,2);
     assert.equal(new Set(items.flatMap(({shape})=>[signature(shape),signature(mirrored(shape))])).size,48);
     for(const angle of [45,90,135,180])for(const flip of [0,1])
       assert.equal(items.filter(v=>v.angle===angle&&v.flip===flip).length,3);

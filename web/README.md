@@ -47,3 +47,9 @@ The private Anagramish analytics Worker reads aggregates through its `BASELINE_D
 ## Practice previews
 
 The seven preview games in `public/drills.mjs` and Object Tracking practice run in the browser. These games keep personal bests by protocol in local storage and do not create Worker sessions. Practice tracking reuses the daily generator and animation with fresh paths. Both mix three, four and five targets twice each for 24 possible hits. The daily Worker allowlist, scoring, schedule and profile remain independent. Missing Link uses a shuffled bank of 40 triples, five per round. Its answer list is curated and may miss alternative solutions.
+
+## Mental Rotation v3
+
+Daily and practice rounds use 24 different ten-cube structures. Each of 0°, 40°, 80°, 120°, 160° and 180° appears once per answer and rotation type. The two 0° Same pairs provide a no-turn comparison. Results show individual correct Same times by type, with no fitted speed estimate. The five-second trial cap and accuracy score are game adaptations of [Shepard and Metzler (1971)](https://pubmed.ncbi.nlm.nih.gov/5540314/).
+
+Run `node scripts/rotation.mjs` from this directory to regenerate the view bank, then `npm test` to verify geometry, visibility and scoring. The Worker samples the stored poses. The browser projects them in perspective as SVG. Versions 1 and 2 retain the planar generator and renderer for historical editions.

@@ -14,7 +14,7 @@ function median(values) {
 export function score(id,items,answers,elapsed,quality={}){
   const version=quality.version??versions[id];
   const current=version===versions[id];
-  const angleTimes={},recognitionTimes=[];
+  const angleTimes={},rotationTimes=[],recognitionTimes=[];
   let ignored=0;
   const limit=duration(id);
   const n=id==='symbols'?items.items.length:items.length;
@@ -49,7 +49,11 @@ export function score(id,items,answers,elapsed,quality={}){
       requireAnswer(Number.isInteger(onset)&&onset>=turn.start&&onset<=t);
       if(items[i].flip===v){
         times.push(t-onset);
-        if(!v)(angleTimes[items[i].angle]??=[]).push(t-onset);
+        if(!v){
+          const {axis,angle}=items[i];
+          (angleTimes[angle]??=[]).push(t-onset);
+          if(axis)rotationTimes.push({axis,angle,ms:t-onset});
+        }
       }
     }
     if(id==='tracking'){
@@ -117,9 +121,11 @@ export function score(id,items,answers,elapsed,quality={}){
     reason='Motion was not smooth enough for a fair comparison.';
   else if(id==='pictures'&&(hits<15||falseAlarms>=10||accuracy<60))
     reason='Comparisons require 15 hits, fewer than 10 false alarms and at least 60% accuracy.';
+  if(rotationTimes.length)for(const {angle} of items)angleTimes[angle]??=[];
   const byAngle=Object.entries(angleTimes).map(([angle,values])=>({angle,ms:median(values),n:values.length}));
   const meanHitMs=recognitionTimes.length?Math.round(recognitionTimes.reduce((a,b)=>a+b,0)/recognitionTimes.length):null;
   return {exercise:id,version,valid,eligible:!reason,reason,byAngle,meanHitMs,ignored,
+    rotationTimes:rotationTimes.length?rotationTimes:undefined,
     frameMs:quality.frameMs??null,score:valid?points:null,accuracy:valid?accuracy:null,correct:valid?correct:0,
     possible,wrong,hits,falseAlarms,median:median(times),attempted:answers.length,flags:valid?flags:[]};
 }

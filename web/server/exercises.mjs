@@ -1,3 +1,5 @@
+import {angles,models} from './cube-bank.mjs';
+import {orient} from '../public/cubes.mjs';
 import {random,shuffle,range,trackingSet,versions} from '../public/model.mjs';
 import {ids} from '../public/library.mjs';
 import {words,accepts} from './words.mjs';
@@ -50,6 +52,24 @@ function makeShape(rand,used) {
   throw Error('No shape available');
 }
 
+function cubeTrials(rand){
+  const pool=shuffle(models,rand),items=[];
+  // Select the more constrained depth views first. Every shape is used once.
+  for(const axis of ['depth','plane'])for(const [i,angle] of angles.entries()){
+    for(const flip of [0,1]){
+      const viewIndex=axis==='depth'?i:0;
+      const index=pool.findIndex(m=>m.views[viewIndex].length);
+      if(index<0)throw Error('No suitable cube view');
+      const [model]=pool.splice(index,1);
+      const options=model.views[viewIndex];
+      const [up,yaw,pitch]=options[rand(options.length)];
+      items.push({axis,angle,flip,shape:orient(model.shape,up),yaw,pitch,
+        roll:axis==='plane'?rand(18)*20:0,itemSign:rand(2)?1:-1});
+    }
+  }
+  return shuffle(items,rand);
+}
+
 const dictionary=shuffle(words,random('anagrams-v1'));
 // Start with a valid order, then mix it using swaps that preserve the
 // number of appearances, spacing, and maximum run of new or repeated scenes.
@@ -87,6 +107,7 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
   const rand=random(seed), pick=a=>a[rand(a.length)];
   switch(id){
     case 'rotation': {
+      if(version>=3)return cubeTrials(rand);
       const used=new Set();
       return shuffle(range(24),rand).map(i=>({
         shape:makeShape(rand,used),base:rand(8)*45,angle:(1+Math.floor(i/6))*45,flip:i%2
