@@ -1,3 +1,4 @@
+import {edges,redrawRules,matches} from '../public/redraw.mjs';
 import {random,shuffle,range} from '../public/model.mjs';
 import {typedMath,calculate,move,dotResponse,errorDegrees,distance,endOfSpan} from '../public/drills.mjs';
 
@@ -8,17 +9,25 @@ export function grade(id,deck,answers,elapsed,limit,quality,check){
   check(Array.isArray(answers)&&answers.length<=deck.length);
   const typed=typedMath(id),span=id==='echo'||id==='backwards';
   const times=[],errors=[],notes=[],review=[],flags=[],firstMoves=[];
-  let last=0,longest=0,complete=0,extra=0,early=0,attempted=0,ended=false;
+  let lines=0,last=0,longest=0,complete=0,extra=0,early=0,attempted=0,ended=false;
   for(const [i,a] of answers.entries()){
     check(!ended&&a&&a.i===i&&integer(a.t,Math.min(limit+1,elapsed+751))&&integer(a.onset,a.t+1)&&a.onset>=last);
     const {v,t,onset}=a,x=deck[i],ms=t-onset;
     // Response onset follows the mandatory display or inter-trial interval.
-    const gap=span?x.length*1000:id==='grid'?11000:id==='quantity'&&i?1000:0;
+    const gap=id==='redraw'?redrawRules.study+redrawRules.blank+(i?redrawRules.feedback:0):span?x.length*1000:id==='grid'?11000:id==='quantity'&&i?1000:0;
     check(onset>=last+gap-5);
     if(id==='sides'&&i)check(onset>=answers[i-1].onset+1245);
     last=t;
     let ok=false;
     if(v!==null)attempted++;
+    if(id==='redraw'){
+      check(Array.isArray(v)&&v.length<=redrawRules.lines&&unique(v,v.length,edges.length)&&ms<=redrawRules.draw);
+      if(!v.length)attempted--;
+      const hits=matches(x,v);
+      lines+=hits;
+      flags.push(hits);
+      continue;
+    }
     if(typed){
       check(integer(v,10000));
       ok=v===calculate(x.op??id,x);
@@ -82,12 +91,13 @@ export function grade(id,deck,answers,elapsed,limit,quality,check){
     if(ok)times.push(ms);
     flags.push(ok?1:0);
   }
-  const correct=times.length,lower=id==='grid'||id==='parallel';
+  const correct=id==='redraw'?lines:times.length,lower=id==='grid'||id==='parallel';
   const valid=attempted>0&&(typed||ended||answers.length===deck.length)&&(!lower||errors.length===deck.length);
   const points=span?longest:lower?mean(errors):correct;
   const coverage=typed&&answers.length<deck.length&&last<limit*.75;
   const reason=!valid?(id==='grid'?'Complete both grids and find three Fs with more hits than mistakes and a hit in each half.':'Round incomplete.'):
     quality.interrupted?'The round was interrupted.':coverage?'No answers in the last quarter.':null;
+  if(id==='redraw')notes.push('Lines matched by round · '+flags.join(' / '));
   if(id==='towers')notes.push(complete+' solved · '+extra+' extra moves on solved puzzles');
   if(firstMoves.length)notes.push(Math.round(mean(firstMoves))+' ms mean time to first move');
   if(id==='sides')notes.push(early+' early · '+(deck.length-attempted)+' missed');
@@ -99,5 +109,5 @@ export function grade(id,deck,answers,elapsed,limit,quality,check){
     notes.unshift(Math.round(mean(times))+' ms mean time'+(near.length?' · '+Math.round(mean(near))+' ms for starts under 12°':''));
   }
   return {exercise:id,version:quality.version,valid,eligible:!reason,reason,score:valid?points:null,accuracy:null,
-    correct,attempted,possible:deck.length,flags,notes,review};
+    correct,attempted,possible:id==='redraw'?deck.length*redrawRules.lines:deck.length,flags,notes,review};
 }

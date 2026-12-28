@@ -249,3 +249,21 @@ td:first-child,th:first-child{text-align:left}
 .hero h1:is(.math,.arithmetic,.multiply,.subtract,.divide,.quantity,.sides,.backwards){font-size:clamp(35px,7vw,72px)}
 .profilegrid>div{min-width:0}
 @media(max-width:650px){.hero h1:is(.math,.arithmetic,.multiply,.subtract,.divide,.quantity,.sides,.backwards){font-size:clamp(30px,9vw,48px)}}
+
+/* Redraw uses identical coordinates for study, drawing and feedback. */
+.sketch{width:min(100%,390px,52svh);aspect-ratio:1;margin:auto;position:relative;background:white;border:1px solid var(--line);border-radius:22px;touch-action:none;-webkit-touch-callout:none}
+.sketch svg{height:100%;fill:var(--ink)}
+.sketch path{stroke:var(--ink);stroke-width:6;stroke-linecap:round;fill:none}
+.sketch button{position:absolute;width:max(20%,44px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
+.sketch button[aria-pressed=true]:after{content:"";position:absolute;inset:16%;border:3px solid var(--hot);border-radius:50%}
+.sketch .pencil{stroke:var(--hot);stroke-width:4}
+.sketch .missed{stroke:#245ca6;stroke-dasharray:10 11;stroke-linecap:butt}
+.sketch .extra{stroke:#b44014;stroke-dasharray:1 10}
+.sketchTools,.lineKey{display:flex;justify-content:space-between;align-items:center;margin:14px auto 0;width:min(100%,390px)}
+.sketchTools button{min-height:46px;padding:10px 16px;font-weight:600}
+.sketchTools button:first-child:disabled{opacity:.42}
+.lineKey{justify-content:center;gap:16px;font-size:14px;min-height:46px}
+.lineKey span:before{content:"";display:inline-block;vertical-align:middle;width:24px;margin-right:6px;border-top:4px solid}
+.lineKey span:nth-child(2):before{border-top:dashed 4px #245ca6}
+.lineKey span:nth-child(3):before{border-top:dotted 4px #b44014}
+@media(max-height:690px){.redraw.arena{padding:12px 0}.redraw .meter{margin:10px 0}.redraw #cue{margin:6px auto 10px}.redraw #note{font-size:14px}.sketch{width:min(100%,47svh)}}

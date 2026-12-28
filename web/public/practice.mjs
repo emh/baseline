@@ -1,3 +1,5 @@
+import {showFigure,showComparison,drawingPad} from './drawing.mjs';
+import {redrawRules} from './redraw.mjs';
 import {$,post,inputContext} from './api.mjs';
 import {random,range,shuffle} from './model.mjs';
 import {clock,duration} from './library.mjs';
@@ -123,7 +125,31 @@ export function runTrials({game,now},finish,leave){
     board.innerHTML='';note.textContent='';
     onset=elapsed();
     if(typed)return arithmetic(deck[index]);
-    ({echo,backwards:echo,link,quantity,towers,sides,grid,parallel})[id](deck[index]);
+    ({redraw,echo,backwards:echo,link,quantity,towers,sides,grid,parallel})[id](deck[index]);
+  }
+  function redraw(target){
+    cue.textContent='Remember the figure';
+    showFigure(board,target);
+    wait(redrawRules.study,()=>{
+      cue.textContent='';
+      board.replaceChildren();
+      wait(redrawRules.blank,()=>{
+        cue.textContent='Draw from memory';
+        const pad=drawingPad(board,note,input);
+        onset=elapsed();
+        function reveal(){
+          record(pad.drawn,redrawRules.draw);
+          const hits=showComparison(board,target,pad.drawn);
+          cue.textContent=hits===redrawRules.lines?'Exact match':hits+' of '+redrawRules.lines+' lines matched';
+          note.textContent='';
+          wait(redrawRules.feedback,next);
+        }
+        wait(redrawRules.draw,reveal,action=>{
+          if(action==='ok')reveal();
+          else pad.act(action);
+        });
+      });
+    });
   }
   function arithmetic({a,b,op=id}){
     cue.textContent=a+' '+operators[op]+' '+b+' = ?';

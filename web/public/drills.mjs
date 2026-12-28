@@ -2,6 +2,14 @@ import {range,shuffle} from './model.mjs';
 
 
 export const drills={
+  redraw:{
+    title:'Redraw',domain:'Visual pattern memory',count:6,time:'Up to 3 min',format:'Six lines',
+    intro:'Study a six-line figure for five seconds. After a two-second blank, draw it from memory.',
+    rules:'Drag between neighbouring dots or tap two endpoints. Diagonals run between a corner and the centre. Tap a line to remove it. Confirm within 20 seconds or we’ll use your drawing as it stands.',
+    score:'One point per correctly placed line, in any order or direction. Draw up to six lines per figure across six figures, for a total of 36.',
+    method:'In Experiment 1, Cunningham used connected six-line figures with two diagonals on a 3×3 dot grid. Participants started on a specified segment, recorded their drawing order and had 30 seconds to reproduce each figure on paper. We use six new figures, free drawing order, our own timing and a line accuracy score. This measures recall of the pattern. It cannot tell us how vividly you imagined it.',
+    sources:[['Cunningham · 1980 · Experiment 1','https://doi.org/10.3758/BF03213779']]
+  },
   echo:{
     title:'Echo Path',domain:'Spatial sequence memory',count:16,time:'Up to 5 min',practiceVersion:2,
     format:'Adaptive',

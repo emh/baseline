@@ -5,7 +5,7 @@ import {ids} from '../public/library.mjs';
 import {drills,operators,sequences,endOfSpan,alignments,puzzles,paths,move,cloud,comparisons,distance,errorDegrees,triples,mixedDots,dotResponse} from '../public/drills.mjs';
 
 test('all games appear in daily and practice',()=>{
-  assert.equal(ids.length,15);
+  assert.equal(ids.length,16);
   assert(ids.includes('arithmetic'));
   assert(!ids.includes('math'));
   for(const [id,x] of Object.entries(drills)){

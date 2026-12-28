@@ -7,7 +7,7 @@ import {profile,rotationTurn,trajectory,pictureTurn,pictureEnd} from '../public/
 import {scene,pattern} from '../public/art.mjs';
 import {score,BadAnswers,rank} from '../server/scoring.mjs';
 
-test('15-day cycles cover all games and preserve the seven-day view',()=>{
+test('16-day cycles cover all games and preserve the seven-day view',()=>{
   const first=Date.parse('2026-12-21');
   let last;
   for(let n=0;n<730;n++){

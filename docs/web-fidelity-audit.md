@@ -2,7 +2,7 @@
 
 27 December 2026 · [Audited web release 7eb74a5](https://github.com/emh/baseline/tree/7eb74a54b6f05c030aef48b5a953b044af7c711a/web) · Daily and Practice · iOS excluded
 
-> Historical snapshot. The [implementation notes](../web/README.md) cover the 15-game revision. The accompanying simulation now runs against the revised generators.
+> Historical snapshot. The [implementation notes](../web/README.md) cover the 16-game revision. The accompanying simulation now runs against the revised generators.
 
 ## Decision
 

@@ -66,9 +66,9 @@ export const library = {
   }
 };
 
-const labels={echo:'Echo',backwards:'Reverse',quantity:'Quantity',grid:'Dots',sides:'Rules',parallel:'Lines',link:'Link',towers:'Towers',arithmetic:'Math',add:'Add',subtract:'Subtract',multiply:'Multiply',divide:'Divide'};
+const labels={redraw:'Redraw',echo:'Echo',backwards:'Reverse',quantity:'Quantity',grid:'Dots',sides:'Rules',parallel:'Lines',link:'Link',towers:'Towers',arithmetic:'Math',add:'Add',subtract:'Subtract',multiply:'Multiply',divide:'Divide'};
 for(const [id,x] of Object.entries(drills)){
-  const seconds=({echo:270,backwards:270,quantity:132,towers:185,grid:56,sides:25,parallel:300,link:158})[id]??120;
+  const seconds=({redraw:180,echo:270,backwards:270,quantity:132,towers:185,grid:56,sides:25,parallel:300,link:158})[id]??120;
   library[id]={...x,short:labels[id],goal:x.intro,seconds,unit:typedMath(id)?'problems':id==='echo'||id==='backwards'?'sequences max':'rounds'};
 }
 // Preserve retired titles for past scores and already-started editions only.
@@ -89,6 +89,7 @@ export function resultText(r) {
   if(!r.valid)return 'Incomplete';
   if(drills[r.exercise]){
     if(['echo','backwards'].includes(r.exercise))return r.score+' taps';
+    if(r.exercise==='redraw')return r.score+' / 36';
     if(r.exercise==='grid')return r.score+' cells';
     if(r.exercise==='parallel')return r.score+'°';
     return r.score+' / '+drills[r.exercise].count;

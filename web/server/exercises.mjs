@@ -1,3 +1,4 @@
+import {redrawSet} from './redraw.mjs';
 import {recognition,wordForm,problems} from './forms.mjs';
 import {paths as trackBank} from './tracking-bank.mjs';
 import {symbolKey} from '../public/model.mjs';
@@ -118,6 +119,7 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
   const form=day?cycleNumber(day):seed==='pilot-A'?0:seed==='pilot-B'?1:null;
   if(Object.hasOwn(operators,id))return problems(id,rand);
   switch(id){
+    case 'redraw':return redrawSet(rand);
     case 'arithmetic': {
       const ops=Object.keys(operators);
       const byOp=Object.fromEntries(ops.map(op=>[op,problems(op,rand,6)]));

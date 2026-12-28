@@ -18,7 +18,7 @@ Open [the local game](http://127.0.0.1:4187/). Local play uses the local D1 data
 
 ## Game rules
 
-- The launch week starts December 21, 2026. From December 28 the calendar rotates through 15 games per cycle, beginning with Mental Arithmetic. The home page shows the current UTC week. The first start pins the day's items and ordering in D1.
+- The launch week starts December 21, 2026. From December 28 the calendar rotates through 16 games per cycle, beginning with Mental Arithmetic. The home page shows the current UTC week. The first start pins the day's items and ordering in D1.
 - Everyone playing the same day receives the same stimuli. A browser gets a single timed daily round. Refreshing resumes the running clock. Practice uses new seeds and stays separate from daily scores.
 - An empty response set is unscored. The Worker checks submitted answers, timestamps and trial order and computes the result. It accepts delayed submissions for up to ten minutes, capped at ten minutes after midnight UTC. Retries return the original result. This is a casual game with client-side input timing. Browser storage can be cleared, and public code and visible stimuli make cheating possible.
 - Every game has a single score. Same-edition percentile charts use up to four recent eligible results of the same task version per exercise, within the last 365 scored dailies. A percentile is 100 × (worse scores + half the ties) / players, available for settled editions with at least ten scores. Lower values rank higher for Symbol Match, Parallel and Dot Memory. Other games rank higher scores first. No rank is assigned to missing plays. The percentile group consists of participating browsers.
@@ -60,6 +60,12 @@ Regenerate the matched tracking paths with `node scripts/tracking-bank.mjs > ser
 3. The Anagramish deployment discovers the production D1 binding by name. Redeploy that project's analytics Worker if the database is replaced.
 
 `public/library.mjs` contains the sources, rules and UI labels. `server/exercises.mjs` generates the stimuli. `public/model.mjs` provides the shared timing and motion rules. `server/scoring.mjs` scores the responses. The two apps share no personal data.
+
+## Redraw
+
+[Experiment 1 in Cunningham (1980)](https://doi.org/10.3758/BF03213779) investigated reconstruction order. Baseline uses original connected figures with six lines on nine dots, including two diagonals through the centre. The generator balances straight and bent diagonal pairs and avoids repeated figures under reflection or rotation within a game.
+
+Each of six trials has five seconds of study, two seconds of blank space, up to twenty seconds to draw and two seconds of visual feedback. The Worker counts matching undirected segments from the final drawing, including partial drawings at timeout. The maximum is 36. The timing and score are our adaptations. The game measures performance on this recall task and has no established transfer to imagery vividness.
 
 ## Mental Arithmetic
 

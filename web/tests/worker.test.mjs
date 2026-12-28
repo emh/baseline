@@ -168,6 +168,13 @@ test('daily typed forms and practice share one score, experimental forms stay ou
     assert.equal(finished.result.eligible,true);
     assert.equal((await call('home',{})).records.length,1);
   }
+  const redrawDay='2027-01-03',redrawTime=Date.parse(redrawDay)+3600000;
+  const {game:round}=await call('start',{mode:'daily',day:redrawDay},redrawTime);
+  assert.equal(round.exercise,'redraw');
+  const answers=round.items.map((v,i)=>({i,onset:7000+10000*i,t:8000+10000*i,v}));
+  const {game:result}=await call('finish',{id:round.id,answers},redrawTime+63000);
+  assert.equal(result.result.score,36);
+  assert.equal((await call('home',{},redrawTime+64000)).records[0].score,36);
   const start=pilot=>call('start',{mode:'practice',exercise:'link',pilot}).then(d=>d.game.items);
   assert.deepEqual(await start('A'),await start('A'));
   assert.notDeepEqual(await start('A'),await start('B'));

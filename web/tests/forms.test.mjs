@@ -8,7 +8,7 @@ import {duration} from '../public/library.mjs';
 
 function solution(id,x){
   if(x.op||operators[id])return calculate(x.op??id,x);
-  if(id==='echo')return x;
+  if(id==='echo'||id==='redraw')return x;
   if(id==='backwards')return x.slice().reverse();
   if(id==='link')return x.answers[0];
   if(id==='quantity')return x.answer;
@@ -32,13 +32,13 @@ for(const id of Object.keys(drills))test(id+' scores from raw inputs and rejects
   assert.deepEqual(createSet(id,7),deck);
   let t=0;
   const answers=deck.map((x,i)=>{
-    const onset=t+((id==='echo'||id==='backwards')?1000*x.length:id==='grid'?11000:id==='sides'?930:1000);
+    const onset=t+((id==='echo'||id==='backwards')?1000*x.length:id==='redraw'?9000:id==='grid'?11000:id==='sides'?930:1000);
     t=onset+320;
     return {i,onset,t,v:solution(id,x)};
   });
   const grade=a=>score(id,deck,a,duration(id));
   const r=grade(answers);
-  assert.equal(r.score,({parallel:0,grid:0,echo:9,backwards:9})[id]??deck.length);
+  assert.equal(r.score,({redraw:36,parallel:0,grid:0,echo:9,backwards:9})[id]??deck.length);
   assert(r.eligible);
   assert(!grade([]).eligible);
   assert.throws(()=>grade([{...answers[0],v:{}}]),BadAnswers);

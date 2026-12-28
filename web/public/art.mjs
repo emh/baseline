@@ -8,6 +8,8 @@ const path=(d,fill='none')=>`<path d="${d}" fill="${fill}"/>`;
 const word=(x,y,size,v)=>`<text x="${x}" y="${y}" fill="${ink}" stroke="none" font-family="Helvetica Neue, Arial, sans-serif" font-size="${size}" font-weight="700" text-anchor="middle">${v}</text>`;
 
 const stamp={
+  redraw:block(4,4,56,56,paper,9)+path('M14 14H32V32L50 14V32H32L14 50')+
+    range(9).map(i=>circle(14+i%3*18,14+Math.floor(i/3)*18,3,[0,1,2,4,5,6].includes(i)?orange:paper)).join(''),
   echo:path('M13 18 45 12 21 48 51 43')+block(5,10,16,16,cream,4)+block(37,4,16,16,orange,4)+block(13,40,16,16,orange,4)+block(43,35,16,16,paper,4),
   link:path('M24 39 17 46A10 10 0 0 1 4 32L23 13A10 10 0 0 1 37 27Z','#b8a5ff')+path('M40 25 47 18A10 10 0 0 1 60 32L41 51A10 10 0 0 1 27 37Z',cream)+path('M22 42 42 22'),
   quantity:circle(14,22,8,lime)+circle(17,44,8,lime)+path('M32 7V57')+circle(45,14,6,paper)+circle(53,32,6,paper)+circle(44,50,6,paper),
