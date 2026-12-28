@@ -1,12 +1,12 @@
 import {random,shuffle,range} from '../public/model.mjs';
-import {operators,calculate,move,dotResponse,errorDegrees,distance,endOfSpan} from '../public/drills.mjs';
+import {typedMath,calculate,move,dotResponse,errorDegrees,distance,endOfSpan} from '../public/drills.mjs';
 
 const mean=a=>a.length?Math.round(a.reduce((s,x)=>s+x,0)/a.length*100)/100:null;
 const integer=(x,hi)=>Number.isInteger(x)&&x>=0&&x<hi;
 const unique=(v,n,max)=>Array.isArray(v)&&v.length===n&&new Set(v).size===n&&v.every(x=>integer(x,max));
 export function grade(id,deck,answers,elapsed,limit,quality,check){
   check(Array.isArray(answers)&&answers.length<=deck.length);
-  const typed=Object.hasOwn(operators,id),span=id==='echo'||id==='backwards';
+  const typed=typedMath(id),span=id==='echo'||id==='backwards';
   const times=[],errors=[],notes=[],review=[],flags=[],firstMoves=[];
   let last=0,longest=0,complete=0,extra=0,early=0,attempted=0,ended=false;
   for(const [i,a] of answers.entries()){
@@ -21,7 +21,7 @@ export function grade(id,deck,answers,elapsed,limit,quality,check){
     if(v!==null)attempted++;
     if(typed){
       check(integer(v,10000));
-      ok=v===calculate(id,x);
+      ok=v===calculate(x.op??id,x);
     }else if(span){
       check(v===null||unique(v,x.length,9)&&ms<=10000);
       ok=v!==null&&v.every((n,j)=>n===x[id==='echo'?j:x.length-1-j]);

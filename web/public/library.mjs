@@ -1,4 +1,4 @@
-import {drills,operators} from './drills.mjs';
+import {drills,operators,typedMath} from './drills.mjs';
 // Public instructions, scoring rules and sources live alongside the task metadata.
 export const library = {
   rotation: {
@@ -25,7 +25,7 @@ export const library = {
     intro:'Choose the correct answer to each subtraction. Work through as many problems as you can in two minutes.',
     rules:'Tap the answer or use the left and right arrow keys. Each choice is final. Start with four unscored examples.',
     score:'Correct answers minus wrong answers. Guessing at random averages zero points.',
-    method:'Zhou and colleagues used a timed two-choice subtraction test in children. We use 96 new two-digit problems, 72 with borrowing. Wrong choices differ by 1 or 10. This is the complex subtraction condition only. We omit simple subtraction and multiplication from that battery. The four typed games follow Math4Speed separately.',
+    method:'Zhou and colleagues used a timed two-choice subtraction test in children. We use 96 new two-digit problems, 72 with borrowing. Wrong choices differ by 1 or 10. This is the complex subtraction condition only. We omit simple subtraction and multiplication from that battery. Mental Arithmetic combines all four operations in a separate typed game.',
     sources:[['Zhou et al. · 2015','https://doi.org/10.3389/fpsyg.2015.01364'],['Related arithmetic research · 2025','https://pubmed.ncbi.nlm.nih.gov/40208705/']]
   },
   tracking: {
@@ -66,12 +66,14 @@ export const library = {
   }
 };
 
-const labels={echo:'Echo',backwards:'Reverse',quantity:'Quantity',grid:'Dots',sides:'Rules',parallel:'Lines',link:'Link',towers:'Towers',add:'Add',subtract:'Subtract',multiply:'Multiply',divide:'Divide'};
+const labels={echo:'Echo',backwards:'Reverse',quantity:'Quantity',grid:'Dots',sides:'Rules',parallel:'Lines',link:'Link',towers:'Towers',arithmetic:'Math',add:'Add',subtract:'Subtract',multiply:'Multiply',divide:'Divide'};
 for(const [id,x] of Object.entries(drills)){
   const seconds=({echo:270,backwards:270,quantity:132,towers:185,grid:56,sides:25,parallel:300,link:158})[id]??120;
-  library[id]={...x,short:labels[id],goal:x.intro,seconds,unit:operators[id]?'problems':id==='echo'||id==='backwards'?'sequences max':'rounds'};
+  library[id]={...x,short:labels[id],goal:x.intro,seconds,unit:typedMath(id)?'problems':id==='echo'||id==='backwards'?'sequences max':'rounds'};
 }
-export const ids = Object.keys(library);
+// Preserve retired titles for past scores and already-started editions only.
+export const retired=id=>id==='math'||Object.hasOwn(operators,id);
+export const ids=Object.keys(library).filter(id=>!retired(id));
 export const duration = id => ({rotation:124600,tracking:96000, memory:108500}[id] ?? library[id].seconds*1000);
 export const timeLabel = id => {
   if(drills[id])return id==='parallel'?'Up to 5 min':drills[id].time;

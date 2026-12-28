@@ -70,6 +70,16 @@ export const drills={
 drills.backwards={...drills.echo,title:'Reverse Path',format:'Backward recall',
   intro:'Watch the squares flash. Replay them in reverse order, starting with the last flash.'};
 export const operators={add:'+',subtract:'−',multiply:'×',divide:'÷'};
+export const typedMath=id=>id==='arithmetic'||Object.hasOwn(operators,id);
+drills.arithmetic={
+  title:'Mental Arithmetic',domain:'Arithmetic fluency',count:48,time:'2 min',format:'Mixed operations',
+  intro:'How many addition, subtraction, multiplication and division problems can you solve in two minutes?',
+  rules:'Watch the sign. Type your answer and press Enter or Next. Each answer is final. Division always gives a whole number. Try two examples before the clock starts.',
+  score:'One point per correct answer across all four operations, up to 48. Wrong and unanswered problems earn zero.',
+  method:'Math4Speed used four separate two-minute paper tests of 50 problems each. Baseline mixes the operations in a single timed round with typed answers. Every four problems include one of each operation. Each operation has six simpler and six harder problems. Difficulty varies with carrying, borrowing and factor size. The combined score is specific to Baseline.',
+  sources:[['Math4Speed · 2025','https://pubmed.ncbi.nlm.nih.gov/40208705/'],['Methods · p. 12','https://lirias.kuleuven.be/retrieve/01da78f0-bebe-494e-ab34-1a97351521f1#page=12']]
+};
+// Retained for already-pinned editions, in-flight sessions and historical results.
 for(const [id,title] of Object.entries({add:'Addition',subtract:'Subtraction',multiply:'Multiplication',divide:'Division'})){
   drills[id]={title,domain:'Arithmetic fluency',count:50,time:'2 min',format:'Type your answers',
     intro:'Solve as many '+title.toLowerCase()+' problems as you can in two minutes.',

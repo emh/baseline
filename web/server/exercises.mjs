@@ -12,15 +12,12 @@ export const DAY=86400000;
 export const utc=ms=>new Date(ms).toISOString().slice(0,10);
 const launch=Date.parse('2026-12-21');
 const original=['pictures','words','memory','rotation','tracking','math','symbols'];
-const arithmetic=['math',...Object.keys(operators)];
 const cycleStart=launch+7*DAY;
 const cycleNumber=day=>Math.max(0,Math.floor((Date.parse(day)-cycleStart)/DAY/ids.length));
 function cycle(n){
   const rand=random('baseline-cycle-'+n);
-  const order=shuffle(ids.filter(id=>!arithmetic.includes(id)),rand);
-  // Space out the five numerical games, including across cycle boundaries.
-  const ops=shuffle(arithmetic,rand);
-  for(const i of [0,4,8,12,16])order.splice(i,0,ops.pop());
+  const order=shuffle(ids.filter(id=>id!=='arithmetic'),rand);
+  order.unshift('arithmetic');
   return order;
 }
 export function calendar(day){
@@ -121,6 +118,17 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
   const form=day?cycleNumber(day):seed==='pilot-A'?0:seed==='pilot-B'?1:null;
   if(Object.hasOwn(operators,id))return problems(id,rand);
   switch(id){
+    case 'arithmetic': {
+      const ops=Object.keys(operators);
+      const byOp=Object.fromEntries(ops.map(op=>[op,problems(op,rand,6)]));
+      const deck=[];
+      for(let i=0;i<12;i++){
+        const block=shuffle(ops,rand);
+        if(block[0]===deck.at(-1)?.op)[block[0],block[1]]=[block[1],block[0]];
+        for(const op of block)deck.push({op,...byOp[op][i]});
+      }
+      return deck;
+    }
     case 'link': {
       const pack=form??(String(seed).startsWith('pack-')?Number(seed.split('-')[1]):rand(16));
       const rows=['before','after','mixed'].flatMap(kind=>{

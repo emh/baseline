@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {random,range} from '../public/model.mjs';
 import {ids} from '../public/library.mjs';
-import {drills,sequences,endOfSpan,alignments,puzzles,paths,move,cloud,comparisons,distance,errorDegrees,triples,mixedDots,dotResponse} from '../public/drills.mjs';
+import {drills,operators,sequences,endOfSpan,alignments,puzzles,paths,move,cloud,comparisons,distance,errorDegrees,triples,mixedDots,dotResponse} from '../public/drills.mjs';
 
 test('all games appear in daily and practice',()=>{
-  assert.equal(ids.length,19);
-  assert.equal(Object.keys(drills).length,12);
+  assert.equal(ids.length,15);
+  assert(ids.includes('arithmetic'));
+  assert(!ids.includes('math'));
   for(const [id,x] of Object.entries(drills)){
-    assert(ids.includes(id));
+    assert.equal(ids.includes(id),!Object.hasOwn(operators,id));
     assert(x.format);
     assert(x.sources[0][1].startsWith('https://'));
   }

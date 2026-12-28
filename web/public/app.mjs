@@ -1,9 +1,9 @@
-import {library,ids,timeLabel,parts,duration,resultText} from './library.mjs';
+import {library,ids,retired,timeLabel,parts,duration,resultText} from './library.mjs';
 import {icon,illustration,arrow,timer,stack} from './art.mjs';
 import {$,post,date,visit,share,site,toast} from './api.mjs';
 import {versions,symbolKey} from './model.mjs';
 import {play,warmup} from './game.mjs';
-import {drills,operators} from './drills.mjs';
+import {drills,typedMath} from './drills.mjs';
 import {runTrials,numberWarmup} from './practice.mjs';
 import {drawProfile} from './profile.mjs';
 
@@ -25,10 +25,10 @@ function explain(id,daily){
   const x=library[id];
   openDialog(x.title,`${detail(id)}<p>${x.intro}</p><p>${x.rules}</p><p class="muted">${x.score}</p>
     <div class="actions">${daily?dailyButton():button(id,'practice','Start practice')}
-      <a class="plain" href="#science/${id}">Research ↗</a></div>`);
+      <a class="plain" href="#science/${retired(id)?'arithmetic':id}">Research ↗</a></div>`);
 }
 function help(){
-  openDialog('About Baseline',`<p>One mental challenge a day, shared by everyone. Our 19 games rotate in shuffled cycles. You get one scored attempt per day. A new challenge arrives at midnight UTC.</p>
+  openDialog('About Baseline',`<p>One mental challenge a day, shared by everyone. Our ${ids.length} games rotate in shuffled cycles. You get one scored attempt per day. A new challenge arrives at midnight UTC.</p>
     <p>Try any exercise in <a href="#practice">Practice</a> without changing your scores. See your daily results in <a href="#profile">Profile</a>, or read about the original experiments in <a href="#science">Science</a>.</p>
     <p class="muted">A random key in this browser connects you to your scores. Clearing site data loses access. We store responses, timings, input type, screen size category, visits, referral source and approximate region. Profile sharing is optional.</p>`);
 }
@@ -75,7 +75,6 @@ function catalog(){
 const comparisonRules={
   rotation:'Answer at least six pairs. This is a beta threshold.',
   words:'Solve at least one word.',
-  math:'Attempt at least six problems and finish the set or respond in the last 30 seconds. This is a beta threshold.',
   tracking:'Make a selection in each round. We exclude a round if its average frame interval during motion exceeds 30 ms. This adapts the device check from Singh and colleagues.',
   memory:'Mark at least one response in each third. This is a beta threshold.',
   symbols:'Record at least six correct matches and 50% accuracy with complete timing data. The count and accuracy limits come from the short form in Singh and colleagues, supplement S2. Our beta also requires activity in the final quarter or completion of the deck.',
@@ -92,7 +91,7 @@ function science(selected){
       const x=library[id];
       return `<details ${id===selected?'open':''}><summary class="entry">${icon(id)}<div><h3>${x.title}</h3><span>${x.domain}</span></div><b>+</b></summary>
         <div class="research"><small>Baseline · Version ${versions[id]}</small><p>${x.method}</p><h4>How it works · ${timeLabel(id)}</h4><p>${x.intro} ${x.rules}</p>
-          <h4>Scoring</h4><p>${x.score}</p><h4>Comparison rules</h4><p>${comparisonRules[id]??(operators[id]?'Finish all problems or answer in the final 30 seconds.':'Complete the game and respond at least once. '+(id==='grid'?x.rules:''))}</p><h4>Research papers</h4>
+          <h4>Scoring</h4><p>${x.score}</p><h4>Comparison rules</h4><p>${comparisonRules[id]??(typedMath(id)?'Finish all problems or answer in the final 30 seconds.':'Complete the game and respond at least once. '+(id==='grid'?x.rules:''))}</p><h4>Research papers</h4>
           ${x.sources.map(([title,url])=>`<a href="${url}" rel="noopener noreferrer" target="_blank">${title} ↗</a>`).join('')}
           <button class="plain" data-action="info" data-id="${id}">Try in practice →</button>
         </div></details>`;
@@ -195,12 +194,13 @@ function updateClock(){
 }
 async function start(mode,exercise,ready=false){
   if(starting)return;
+  if(mode==='practice'&&retired(exercise))exercise='arithmetic';
 
-  if(!ready&&(operators[exercise]||['symbols','math'].includes(exercise))&&!(mode==='daily'&&state?.game)){
+  if(!ready&&(typedMath(exercise)||['symbols','math'].includes(exercise))&&!(mode==='daily'&&state?.game)){
     clear();
     document.body.classList.add('playing');
     const seed=mode==='practice'?(pilot?'pilot-'+pilot:crypto.randomUUID()):state.today.day;
-    active=(operators[exercise]?numberWarmup:warmup)(exercise,()=>{render();start(mode,exercise,seed)},render,symbolKey(seed));
+    active=(typedMath(exercise)?numberWarmup:warmup)(exercise,()=>{render();start(mode,exercise,seed)},render,symbolKey(seed));
     return;
   }
   starting=true;

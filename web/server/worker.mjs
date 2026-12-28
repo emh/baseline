@@ -1,7 +1,7 @@
 import {calendar,createSet,exerciseVersion,utc,DAY} from './exercises.mjs';
 import {score,BadAnswers,rank} from './scoring.mjs';
 import {stepMs,pictureEnd} from '../public/model.mjs';
-import {duration,ids} from '../public/library.mjs';
+import {duration,ids,retired} from '../public/library.mjs';
 import {accepts,vocabulary} from './words.mjs';
 
 const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -71,7 +71,8 @@ async function startGame(db,user,body,today,now){
   const practice=body.mode==='practice';
   const exercise=practice?body.exercise:today.exercise;
   const version=exerciseVersion(exercise);
-  if(!ids.includes(exercise)||!['daily','practice'].includes(body.mode))return error('Choose a valid exercise.');
+  const legacyDaily=!practice&&retired(exercise);
+  if((!ids.includes(exercise)&&!legacyDaily)||!['daily','practice'].includes(body.mode))return error('Choose a valid exercise.');
   if(!practice&&body.day!==today.day)return error('A new daily challenge is available. Reload to play.',409);
   await db.prepare('INSERT OR IGNORE INTO visitors(id) VALUES(?)').bind(user).run();
   const id=crypto.randomUUID();

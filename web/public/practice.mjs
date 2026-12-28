@@ -1,7 +1,7 @@
 import {$,post,inputContext} from './api.mjs';
 import {random,range,shuffle} from './model.mjs';
 import {clock,duration} from './library.mjs';
-import {drills,operators,endOfSpan,cloud,move,capacity,distance,errorDegrees,dotVisibleMs,dotTrialMs} from './drills.mjs';
+import {drills,operators,typedMath,endOfSpan,cloud,move,capacity,distance,errorDegrees,dotVisibleMs,dotTrialMs} from './drills.mjs';
 
 const choice=(value,label,extra='')=>`<button data-pick="${value}" ${extra}>${label}</button>`;
 const confirm=()=>choice('ok','Confirm','class="primary"');
@@ -14,7 +14,7 @@ const field=values=>`<svg viewBox="0 0 100 100" aria-hidden="true">${values.map(
 
 export function runTrials({game,now},finish,leave){
   const {exercise:id,items:deck,mode}=game,task=drills[id];
-  const span=id==='echo'||id==='backwards',typed=Object.hasOwn(operators,id);
+  const span=id==='echo'||id==='backwards',typed=typedMath(id);
   const daily=mode==='daily',storage='baseline.draft.'+game.id;
   const origin=performance.now()+game.start-now,limit=duration(id);
   const elapsed=()=>Math.max(0,Math.floor(performance.now()-origin));
@@ -125,8 +125,8 @@ export function runTrials({game,now},finish,leave){
     if(typed)return arithmetic(deck[index]);
     ({echo,backwards:echo,link,quantity,towers,sides,grid,parallel})[id](deck[index]);
   }
-  function arithmetic({a,b}){
-    cue.textContent=a+' '+operators[id]+' '+b+' = ?';
+  function arithmetic({a,b,op=id}){
+    cue.textContent=a+' '+operators[op]+' '+b+' = ?';
     board.innerHTML='<form><input type="text" aria-label="Answer" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off" required><button class="primary">Next</button></form>';
     const box=board.querySelector('input');
     box.focus({preventScroll:true});
@@ -322,15 +322,15 @@ export function runTrials({game,now},finish,leave){
 
 export function numberWarmup(id,begin,leave){
   const main=$('#main');
-  const examples={add:[[24,13,37],[46,25,71]],subtract:[[67,15,52],[54,16,38]],multiply:[[6,7,42],[13,4,52]],divide:[[42,7,6],[52,4,13]]};
+  const examples={arithmetic:[[46,25,71,'add'],[52,4,13,'divide']],add:[[24,13,37],[46,25,71]],subtract:[[67,15,52],[54,16,38]],multiply:[[6,7,42],[13,4,52]],divide:[[42,7,6],[52,4,13]]};
   let i=0;
   main.innerHTML=`<section class="arena drill link"><div class="gamehead"><button class="exit" aria-label="Cancel warm-up">×</button><strong>Unscored warm-up</strong></div>
     <h2 id="cue"></h2><div id="board"><form><input inputmode="numeric" aria-label="Answer" pattern="[0-9]{1,4}" required maxlength="4" autocomplete="off"><button class="primary">Check</button></form></div>
     <p id="feedback" role="status"></p><button id="continue" class="primary" hidden></button></section>`;
   const box=$('#board input'),button=$('#continue');
   function show(){
-    const [a,b]=examples[id][i];
-    $('#cue').textContent=a+' '+operators[id]+' '+b+' = ?';
+    const [a,b,,op=id]=examples[id][i];
+    $('#cue').textContent=a+' '+operators[op]+' '+b+' = ?';
     button.hidden=true;$('#feedback').textContent='Example '+(i+1)+' of 2';
     $('#board form').reset();$('#board form').hidden=false;box.focus();
   }

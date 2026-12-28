@@ -18,7 +18,7 @@ Open [the local game](http://127.0.0.1:4187/). Local play uses the local D1 data
 
 ## Game rules
 
-- The launch week starts December 21, 2026. From December 28 the calendar rotates through 19 games in shuffled cycles, spacing out the five arithmetic games. The home page shows the current UTC week. The first start pins the day's items and ordering in D1.
+- The launch week starts December 21, 2026. From December 28 the calendar rotates through 15 games per cycle, beginning with Mental Arithmetic. The home page shows the current UTC week. The first start pins the day's items and ordering in D1.
 - Everyone playing the same day receives the same stimuli. A browser gets a single timed daily round. Refreshing resumes the running clock. Practice uses new seeds and stays separate from daily scores.
 - An empty response set is unscored. The Worker checks submitted answers, timestamps and trial order and computes the result. It accepts delayed submissions for up to ten minutes, capped at ten minutes after midnight UTC. Retries return the original result. This is a casual game with client-side input timing. Browser storage can be cleared, and public code and visible stimuli make cheating possible.
 - Every game has a single score. Same-edition percentile charts use up to four recent eligible results of the same task version per exercise, within the last 365 scored dailies. A percentile is 100 × (worse scores + half the ties) / players, available for settled editions with at least ten scores. Lower values rank higher for Symbol Match, Parallel and Dot Memory. Other games rank higher scores first. No rank is assigned to missing plays. The percentile group consists of participating browsers.
@@ -61,9 +61,9 @@ Regenerate the matched tracking paths with `node scripts/tracking-bank.mjs > ser
 
 `public/library.mjs` contains the sources, rules and UI labels. `server/exercises.mjs` generates the stimuli. `public/model.mjs` provides the shared timing and motion rules. `server/scoring.mjs` scores the responses. The two apps share no personal data.
 
-## Practice previews
+## Mental Arithmetic
 
-The seven preview games in `public/drills.mjs` and Object Tracking practice run in the browser. These games keep personal bests by protocol in local storage and do not create Worker sessions. Practice tracking reuses the daily generator and animation with fresh paths. Both mix three, four and five targets twice each for 24 possible hits. The daily Worker allowlist, scoring, schedule and profile remain independent. Missing Link uses a shuffled bank of 40 triples, five per round. Its answer list is curated and may miss alternative solutions.
+One 120-second game mixes 48 typed problems. Every four include each operation once, with six simple and six complex items per operation over the full deck. One correct answer earns one point. This mixed score is our adaptation of the four separate Math4Speed tests. Historical single-operation games keep their original labels and scores. The two-choice Two-digit Subtraction game is retired. Its historical scores remain separate.
 
 ## Mental Rotation v3
 

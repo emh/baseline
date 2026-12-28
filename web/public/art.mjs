@@ -16,7 +16,6 @@ const stamp={
   grid:block(5,5,54,54,paper,5)+path('M23 5V59M41 5V59M5 23H59M5 41H59')+circle(14,14,6,blue)+circle(50,32,6,blue)+circle(32,50,6,blue),
   parallel:path('M4 43 25 6 34 11 13 48Z',blue)+path('M30 53 51 16 60 21 39 58Z',orange),
   rotation:path('M32 4 57 18 57 46 32 60 7 46 7 18Z',orange)+path('M32 4 57 18 32 32 7 18Z',cream)+path('M32 32 57 18V46L32 60Z',ink)+path('M19.5 11 44.5 25 M44.5 11 19.5 25V53 M7 32 32 46'),
-  math:block(6,6,52,52,'#ffcc59',8)+path('M13 20H26M19.5 13.5V26.5 M38 20H51 M14 38L25 49M14 49L25 38 M38 40H51M38 47H51'),
   tracking:path('M5 33Q31 2 56 30Q38 60 5 33Z',paper)+circle(31,31,12,lime)+circle(31,31,4,ink)+path('M43 12 46 6M51 17 57 12'),
   words:`<g transform="rotate(-13 32 32)">${block(11,10,44,46,ink,5)+block(11,6,44,45,'#b8a5ff',5)+word(33,41,36,'A')}</g>`,
   memory:`<g transform="rotate(-15 27 31)">${block(10,9,33,43,paper,5)}</g><g transform="rotate(11 36 32)">${block(20,11,33,43,blue,5)+path('M37 20 46 33 37 45 28 33Z',paper)}</g>`,
@@ -24,6 +23,8 @@ const stamp={
   symbols:circle(18,18,12,'#8adac4')+path('M48 5 60 29H36Z',paper)+block(7,37,22,22,paper,1)+path('M48 34 61 47 48 60 35 47Z','#8adac4')
 };
 stamp.backwards=stamp.echo;
+stamp.arithmetic=block(6,6,52,52,'#ffcc59',8)+path('M13 20H26M19.5 13.5V26.5 M38 20H51 M14 38L25 49M14 49L25 38 M38 44H51')+circle(44.5,38,1,ink)+circle(44.5,50,1,ink);
+stamp.math=block(6,6,52,52,blue,8)+word(32,46,44,'−');
 for(const [key,sign] of Object.entries({add:'+',subtract:'−',multiply:'×',divide:'÷'}))
   stamp[key]=block(6,6,52,52,'#ffcc59',8)+word(32,46,44,sign);
 export const icon=id=>svg(stamp[id]);

@@ -7,7 +7,7 @@ import {drills,operators,calculate,move,paths,triples} from '../public/drills.mj
 import {duration} from '../public/library.mjs';
 
 function solution(id,x){
-  if(operators[id])return calculate(id,x);
+  if(x.op||operators[id])return calculate(x.op??id,x);
   if(id==='echo')return x;
   if(id==='backwards')return x.slice().reverse();
   if(id==='link')return x.answers[0];
@@ -98,5 +98,24 @@ test('responding only to the last 25 pictures cannot qualify in the simulation',
     const deck=createSet('pictures',seed);
     const answers=range(25).map(j=>({i:25+j,t:75600+j*600,v:1}));
     assert.equal(score('pictures',deck,answers,150000).eligible,false);
+  }
+});
+
+test('mixed arithmetic balances operation and complexity even for short attempts',()=>{
+  for(let seed=0;seed<100;seed++){
+    const deck=createSet('arithmetic',seed);
+    assert.equal(deck.length,48);
+    assert(deck.every(({op},i)=>op!==deck[i-1]?.op));
+    for(let i=0;i<48;i+=4)
+      assert.deepEqual(new Set(deck.slice(i,i+4).map(x=>x.op)),new Set(Object.keys(operators)));
+    for(const op of Object.keys(operators)){
+      const items=deck.filter(x=>x.op===op);
+      assert.equal(items.filter(x=>x.complex).length,6);
+      assert.equal(new Set(items.map(x=>[x.a,x.b].join())).size,12);
+    }
+    const partial=deck.slice(0,8).map((x,i)=>({i,onset:i*14000,t:i*14000+500,v:calculate(x.op,x)+(i%2)}));
+    const result=score('arithmetic',deck,partial,120000);
+    assert.equal(result.score,4);
+    assert(result.eligible);
   }
 });

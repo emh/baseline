@@ -246,6 +246,6 @@ td:first-child,th:first-child{text-align:left}
 .turnTimes caption,.turnTimes small{color:var(--muted);font-size:14px}
 .profilegrid[hidden],.drill form[hidden]{display:none}
 .stats{display:block;color:var(--muted);font-weight:400}
-.hero h1:is(.math,.multiply,.subtract,.divide,.quantity,.sides,.backwards){font-size:clamp(35px,7vw,72px)}
+.hero h1:is(.math,.arithmetic,.multiply,.subtract,.divide,.quantity,.sides,.backwards){font-size:clamp(35px,7vw,72px)}
 .profilegrid>div{min-width:0}
-@media(max-width:650px){.hero h1:is(.math,.multiply,.subtract,.divide,.quantity,.sides,.backwards){font-size:clamp(30px,9vw,48px)}}
+@media(max-width:650px){.hero h1:is(.math,.arithmetic,.multiply,.subtract,.divide,.quantity,.sides,.backwards){font-size:clamp(30px,9vw,48px)}}

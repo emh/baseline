@@ -7,7 +7,7 @@ import {profile,rotationTurn,trajectory,pictureTurn,pictureEnd} from '../public/
 import {scene,pattern} from '../public/art.mjs';
 import {score,BadAnswers,rank} from '../server/scoring.mjs';
 
-test('19-day cycles cover all games and preserve the seven-day view',()=>{
+test('15-day cycles cover all games and preserve the seven-day view',()=>{
   const first=Date.parse('2026-12-21');
   let last;
   for(let n=0;n<730;n++){
@@ -43,7 +43,7 @@ test('word packs balance solution counts without early repeats',()=>{
   assert.equal(new Set(words.map(sort)).size,words.length);
   const seen=new Set();
   for(let week=0;week<20;week++){
-    const day=utc(Date.parse('2026-12-28')+week*19*DAY);
+    const day=utc(Date.parse('2026-12-28')+week*ids.length*DAY);
     for(const {word,scramble} of createSet('words','a'+week,day)){
       assert.match(word,/^[a-z]{6}$/);
       assert.equal(sort(word),sort(scramble));
@@ -55,7 +55,7 @@ test('word packs balance solution counts without early repeats',()=>{
 });
 
 test('every generated task is reproducible and has a perfect response sequence',()=>{
-  for(const id of ids.slice(0,7)){
+  for(const id of ['rotation','words','math','symbols','tracking','memory','pictures']){
     const set=createSet(id,'sample');
     assert.deepEqual(set,createSet(id,'sample'));
     const inputs=id==='symbols'?set.items:set;

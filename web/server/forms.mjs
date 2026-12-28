@@ -59,9 +59,9 @@ export function wordForm(rand,edition){
   });
 }
 
-export function problems(op,rand){
+export function problems(op,rand,pairs=25){
   const seen=new Set();
-  return range(25).flatMap(()=>shuffle([false,true],rand).map(complex=>{
+  return range(pairs).flatMap(()=>shuffle([false,true],rand).map(complex=>{
     for(;;){
       let a,b;
       if(op==='add'||op==='subtract'){

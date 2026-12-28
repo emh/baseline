@@ -103,9 +103,11 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   const recall=await call('finish',{id:blank.game.id,answers:repeats});
   assert.equal(recall.game.result.hits,25);
   assert.equal(recall.game.result.score,50);
-  const p=await call('start',{mode:'practice',exercise:'math'});
+  for(const retired of ['math','add','subtract','multiply','divide'])
+    assert.equal((await send('start',{mode:'practice',exercise:retired})).status,400);
+  const p=await call('start',{mode:'practice',exercise:'arithmetic'});
   await elapse(p.game.id,2000);
-  await call('finish',{id:p.game.id,answers:[{i:0,v:0,t:450}]});
+  await call('finish',{id:p.game.id,answers:[{i:0,v:0,t:450,onset:0}]});
   const {records}=await call('home');
   assert.equal(records.length,1);
   assert.equal(records[0].rank,null);
@@ -157,10 +159,11 @@ test('daily typed forms and practice share one score, experimental forms stay ou
   for(const mode of ['daily','practice']){
     const {game}=await call('start',{mode,day,exercise,pilot:'A'});
     assert.equal(game.exercise,exercise);
-    const answers=game.items.map((x,i)=>({i,onset:i*1000,t:i*1000+850,v:calculate(exercise,x)}));
+    assert.equal(game.exercise,'arithmetic');
+    const answers=game.items.map((x,i)=>({i,onset:i*1000,t:i*1000+850,v:calculate(x.op,x)}));
     const body={id:game.id,answers,input:'keyboard',viewport:'large'};
     const {game:finished}=await call('finish',body,now+54000);
-    assert.equal(finished.result.score,50);
+    assert.equal(finished.result.score,48);
     assert.equal(finished.result.input,'keyboard');
     assert.equal(finished.result.eligible,true);
     assert.equal((await call('home',{})).records.length,1);
