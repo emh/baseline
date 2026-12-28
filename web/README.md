@@ -18,23 +18,40 @@ Open [the local game](http://127.0.0.1:4187/). Local play uses the local D1 data
 
 ## Game rules
 
-- A UTC week has seven shuffled tasks. The launch week starts December 21, 2026. The next Monday cannot repeat Sunday. The first start pins the day's items and ordering in D1.
+- The launch week starts December 21, 2026. From December 28 the calendar rotates through 19 games in shuffled cycles, spacing out the five arithmetic games. The home page shows the current UTC week. The first start pins the day's items and ordering in D1.
 - Everyone playing the same day receives the same stimuli. A browser gets a single timed daily round. Refreshing resumes the running clock. Practice uses new seeds and stays separate from daily scores.
 - An empty response set is unscored. The Worker checks submitted answers, timestamps and trial order and computes the result. It accepts delayed submissions for up to ten minutes, capped at ten minutes after midnight UTC. Retries return the original result. This is a casual game with client-side input timing. Browser storage can be cleared, and public code and visible stimuli make cheating possible.
-- Accuracy and same-edition percentile charts use up to four recent eligible results of the same task version per exercise, within the last 365 scored dailies. A percentile is 100 × (worse scores + half the ties) / players, available for settled editions with at least ten scores. Shorter median times rank higher for Symbol Match. Other games rank higher scores first. No rank is assigned to missing plays. The percentile group consists of participating browsers.
+- Every game has a single score. Same-edition percentile charts use up to four recent eligible results of the same task version per exercise, within the last 365 scored dailies. A percentile is 100 × (worse scores + half the ties) / players, available for settled editions with at least ten scores. Lower values rank higher for Symbol Match, Parallel and Dot Memory. Other games rank higher scores first. No rank is assigned to missing plays. The percentile group consists of participating browsers.
 - The Science tab gives task instructions, scoring and paper links. All exercises are custom adaptations. Individual differences in device, experience, and question difficulty influence scores. No diagnostic interpretation or general training benefit is established.
 
 ## Protocol revisions
 
-The [research audit](../docs/research-audit.md) describes the previous beta. Current versions are in [model.mjs](public/model.mjs). The Science tab describes the revised protocols, sources and eligibility rules. The Worker keeps each submitted result in the game record and leaves the ranking score null for excluded attempts. Interrupted rounds never qualify. The client estimates prompt onset during the rendering frame, so timing still depends on the display and input device.
+The [research audit](../docs/web-fidelity-audit.md) describes the previous beta. Current versions are in [model.mjs](public/model.mjs). The Science tab describes the revised protocols, sources and eligibility rules. The Worker keeps each submitted result in the game record and leaves the ranking score null for excluded attempts. Interrupted rounds never qualify. The client estimates prompt onset during the rendering frame, so timing still depends on the display and input device.
 
 The beta retains old records. A public launch reset is a separate decision. Changing task versions alone does not reset a browser identity, historical rows or comparison links.
 
 ## Data and sharing
 
-The browser stores a random bearer credential and a draft for an active daily. D1 stores a hash of the credential, scored responses and timing data. Clearing the browser loses access. A result share is plain text. An optional comparison URL identifies a fixed snapshot containing day, exercise, version, points, accuracy and available rank. A new snapshot replaces the previous link. Revoke a link in Profile before clearing browser storage.
+The browser stores a random bearer credential and a draft for an active daily. D1 stores a hash of the credential, scored responses, timing data, coarse viewport category and input type. Clearing the browser loses access. A result share is plain text. An optional comparison URL identifies a fixed snapshot containing day, exercise, version, score, response count, elapsed time and available rank with cohort and tie counts. A new snapshot replaces the previous link. Revoke a link in Profile before clearing browser storage.
 
 The private Anagramish analytics Worker reads aggregates through its `BASELINE_DB` D1 binding. It counts visits, unique browsers, starts and valid completions in both modes, traffic sources and approximate country/region. The visits table holds the referring host. Attribution includes UTM tags. No analytics key, Cloudflare credential or D1 access is shipped in the Pages frontend.
+
+## Repeat-play study
+
+Run `node ../docs/fidelity-checks.mjs` for synthetic checks. The second-half-only Picture Recall strategy qualified in 0 of 1,000 runs and 0 of 1,000 holdout runs with this generator. These checks cannot establish reliability.
+
+For consenting volunteers, assign half to `?form=A#practice` followed by `?form=B#practice` and half to the reverse order. Use the same game, device and input method on both visits. These fixed forms are for the pilot only. Ordinary practice uses fresh seeds. Set the target change, interval and sample size before interpreting results. Look for form and order effects separately.
+
+The offline script accepts a private JSON array of rows from the following read-only query via `node scripts/beta.mjs < private-export.json`. Keep exports outside the repository. It computes completion and eligibility counts, within-player differences by order, standard errors and word-item solve rates by observed exposure. First exposure means first recorded in the available data. Skipped, abandoned and interrupted sessions can bias estimates. There are no validated norms yet.
+
+```sql
+SELECT g.visitor_id, g.exercise, g.version, g.mode, g.practice_seed,
+       g.start_ms, g.elapsed_ms, g.result, g.responses, g.interrupted, e.items
+FROM games g LEFT JOIN editions e ON e.day=g.day AND g.mode='daily'
+ORDER BY g.start_ms
+```
+
+Regenerate the matched tracking paths with `node scripts/tracking-bank.mjs > server/tracking-bank.mjs`. An encounter begins inside 0.18 field widths and resets beyond 0.22. We sample the central 64 of 220 candidates for each load and speed. The speed bands, participation checks and item balancing are beta design choices.
 
 ## Production
 

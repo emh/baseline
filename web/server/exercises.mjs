@@ -1,3 +1,7 @@
+import {recognition,wordForm,problems} from './forms.mjs';
+import {paths as trackBank} from './tracking-bank.mjs';
+import {symbolKey} from '../public/model.mjs';
+import {operators,triples,puzzles,comparisons,mixedDots,sequences,alignments} from '../public/drills.mjs';
 import {angles,models} from './cube-bank.mjs';
 import {orient} from '../public/cubes.mjs';
 import {random,shuffle,range,trackingSet,versions} from '../public/model.mjs';
@@ -7,18 +11,27 @@ import {words,accepts} from './words.mjs';
 export const DAY=86400000;
 export const utc=ms=>new Date(ms).toISOString().slice(0,10);
 const launch=Date.parse('2026-12-21');
-function week(n){
-  return n===0 ? ['pictures','words','memory','rotation','tracking','math','symbols']
-    : shuffle(ids,random('baseline-week-'+n));
+const original=['pictures','words','memory','rotation','tracking','math','symbols'];
+const arithmetic=['math',...Object.keys(operators)];
+const cycleStart=launch+7*DAY;
+const cycleNumber=day=>Math.max(0,Math.floor((Date.parse(day)-cycleStart)/DAY/ids.length));
+function cycle(n){
+  const rand=random('baseline-cycle-'+n);
+  const order=shuffle(ids.filter(id=>!arithmetic.includes(id)),rand);
+  // Space out the five numerical games, including across cycle boundaries.
+  const ops=shuffle(arithmetic,rand);
+  for(const i of [0,4,8,12,16])order.splice(i,0,ops.pop());
+  return order;
 }
 export function calendar(day){
   const offset=(Date.parse(day)-launch)/DAY;
-  const n=Math.floor(offset/7), monday=launch+n*7*DAY;
-  const order=week(n);
-  // Only the first two positions change, keeping the previous week's last slot stable.
-  if(order[0]===week(n-1).at(-1)) [order[0],order[1]]=[order[1],order[0]];
-  const days=order.map((exercise,i)=>({exercise,day:utc(monday+i*DAY),number:7*n+i+1}));
-  return {today:days[offset-7*n],days};
+  const monday=Math.floor(offset/7)*7;
+  const days=range(7).map(i=>{
+    const d=monday+i,day=utc(launch+d*DAY);
+    const exercise=d<7?original[i]:cycle(cycleNumber(day))[(d-7)%ids.length];
+    return {day,exercise,number:d+1};
+  });
+  return {today:days[offset-monday],days};
 }
 
 function normalize(cells) {
@@ -105,7 +118,24 @@ export const exerciseVersion=id=>versions[id];
 
 export function createSet(id,seed,day,version=exerciseVersion(id)){
   const rand=random(seed), pick=a=>a[rand(a.length)];
+  const form=day?cycleNumber(day):seed==='pilot-A'?0:seed==='pilot-B'?1:null;
+  if(Object.hasOwn(operators,id))return problems(id,rand);
   switch(id){
+    case 'link': {
+      const pack=form??(String(seed).startsWith('pack-')?Number(seed.split('-')[1]):rand(16));
+      const rows=['before','after','mixed'].flatMap(kind=>{
+        const bank=shuffle(triples.filter(t=>t.kind===kind),random('links-'+kind));
+        const count=bank.length/16;
+        return range(count).map(i=>bank[(pack%16)*count+i]);
+      });
+      return shuffle(rows,rand).map(t=>({...t,clues:shuffle(t.clues,rand)}));
+    }
+    case 'towers':return puzzles(rand);
+    case 'quantity':return comparisons(rand).map(t=>({...t,seed:rand(2**31)}));
+    case 'sides':return mixedDots(rand);
+    case 'echo':case 'backwards':return sequences(rand);
+    case 'parallel':return alignments(rand);
+    case 'grid':return range(2).map(()=>({targets:shuffle(range(25),rand).slice(0,3),seed:rand(2**31)}));
     case 'rotation': {
       if(version>=3)return cubeTrials(rand);
       const used=new Set();
@@ -114,6 +144,7 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
       }));
     }
     case 'words': {
+      if(version>=4)return wordForm(rand,form);
       const week=Math.floor((Date.parse(day)-launch)/(DAY*7));
       const offset=day ? ((week*20)%dictionary.length+dictionary.length)%dictionary.length : rand(dictionary.length);
       return shuffle(range(20),rand).map(i=>{
@@ -137,10 +168,14 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
       });
     }
     case 'tracking':
+      if(version>=5)return trackingSet(rand).map(({targets},i)=>{
+        const half=+(i>=3);
+        return {...pick(trackBank[half][targets.length-3]),speed:half?4:1};
+      });
       if(version>=4)return trackingSet(rand);
       return range(6).map(()=>({path:rand(2**31),targets:shuffle(range(12),rand).slice(0,version===1?5:3)}));
     case 'memory': {
-      const targets=new Set(shuffle(range(60),rand).slice(0,15).map(i=>i+2));
+      const targets=version>=3?new Set(range(3).flatMap(j=>shuffle(range(20),rand).slice(0,5).map(i=>i+2+20*j))):new Set(shuffle(range(60),rand).slice(0,15).map(i=>i+2));
       const shapes=shuffle(range(14),rand).slice(0,8);
       const items=[];
       for(let i=0;i<62;i++){
@@ -149,7 +184,7 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
       return items;
     }
     case 'symbols': {
-      const key=shuffle(range(6),rand),items=[];
+      const key=version>=3?symbolKey(day??seed):shuffle(range(6),rand),items=[];
       for(let i=0;i<200;i++){
         let block;
         do block=shuffle(key,rand);while(block[0]===items.at(-1));
@@ -165,7 +200,7 @@ export function createSet(id,seed,day,version=exerciseVersion(id)){
         // Five different layouts per foreground category. No colour-only pairs.
         const scenes=range(5).flatMap(motif=>shuffle(range(9),rand).slice(0,5)
           .map(layout=>layout*25+motif*5+rand(5)));
-        return pictureOrder(shuffle(scenes,rand),rand);
+        return (version>=5?recognition:pictureOrder)(shuffle(scenes,rand),rand);
       }
       const pool=version===1?shuffle(range(225),rand).slice(0,25)
         :shuffle(range(45),rand).slice(0,25).map(layout=>layout*5+rand(5));

@@ -4,11 +4,11 @@ import {random,range} from '../public/model.mjs';
 import {ids} from '../public/library.mjs';
 import {drills,sequences,endOfSpan,alignments,puzzles,paths,move,cloud,comparisons,distance,errorDegrees,triples,mixedDots,dotResponse} from '../public/drills.mjs';
 
-test('practice stays separate from the seven daily tasks',()=>{
-  assert.equal(ids.length,7);
-  assert.equal(Object.keys(drills).length,7);
+test('all games appear in daily and practice',()=>{
+  assert.equal(ids.length,19);
+  assert.equal(Object.keys(drills).length,12);
   for(const [id,x] of Object.entries(drills)){
-    assert(!ids.includes(id));
+    assert(ids.includes(id));
     assert(x.format);
     assert(x.sources[0][1].startsWith('https://'));
   }

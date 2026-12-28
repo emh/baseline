@@ -44,6 +44,9 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   assert.notEqual(stats.visitor_id,player);
   assert.equal((await send('home',{},'bad-id')).status,401);
   assert.equal((await send('start',{mode:'daily',day:'2000-01-01'})).status,409);
+  // Pin a known edition so the integration test is independent of today's game.
+  const {createSet}=await import('../server/exercises.mjs');
+  await db.prepare("INSERT INTO editions VALUES(?,?,?,?)").bind(today.day,'symbols',3,JSON.stringify(createSet('symbols','worker',today.day))).run();
   const params={mode:'daily',day:today.day};
   const [a,b,c]=await Promise.all([call('start',params),call('start',params),call('start',params,other)]);
   assert.deepEqual(a.game,b.game);
@@ -90,7 +93,7 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   assert.equal((await call('check',{id:practiceId,i:0,word:scramble})).correct,false);
   assert.equal((await call('finish',{id:practiceId,answers:[]})).game.result.valid,false);
   const blank=await call('start',{mode:'practice',exercise:'pictures'});
-  assert.equal(blank.game.version,4);
+  assert.equal(blank.game.version,5);
   const pictures=blank.game.items;
   const repeats=perfect('pictures',pictures);
   assert.equal(repeats.length,25);
@@ -109,7 +112,7 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   assert.equal(await db.prepare('SELECT COUNT(*) FROM games WHERE completed_at IS NOT NULL').first('COUNT(*)'),3);
   const first=await call('share');
   assert.deepEqual((await call('compare',first,other)).records,records);
-  assert.deepEqual(Object.keys(records[0]).sort(),['accuracy','day','exercise','rank','score','version']);
+  assert.deepEqual(Object.keys(records[0]).sort(),['attempted','day','elapsed','exercise','rank','score','version']);
   const second=await call('share');
   assert.notEqual(second.key,first.key);
   assert.equal((await send('compare',first,other)).status,404);
@@ -130,4 +133,39 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   const interrupted=await call('finish',{...body,id:c.game.id,interrupted:true},other);
   assert.ok(!interrupted.game.result.eligible);
   assert.equal((await call('home',{},other)).records.length,0);
+});
+
+test('daily typed forms and practice share one score, experimental forms stay out of history',async t=>{
+  const server=createTestHarness({workers:[{configPath:'./wrangler.jsonc'}]});
+  t.after(()=>server.close());
+  await server.listen();
+  const {DB:db}=await server.getWorker().getEnv();
+  for(const sql of unstable_splitSqlQuery(await readFile('server/migrations/0001_baseline.sql','utf8')))await db.prepare(sql).run();
+  const {route}=await import('../server/worker.mjs');
+  const {calendar}=await import('../server/exercises.mjs');
+  const {calculate}=await import('../public/drills.mjs');
+  const user=crypto.randomUUID(),day='2026-12-28',now=Date.parse(day)+3600000;
+  const call=async(action,body,time=now)=>{
+    const response=await route(new Request('https://game.example/api/'+action,{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+user},body:JSON.stringify(body)
+    }),db,time);
+    const data=await response.json();
+    assert.equal(response.status,200,data.error);
+    return data;
+  };
+  const exercise=calendar(day).today.exercise;
+  for(const mode of ['daily','practice']){
+    const {game}=await call('start',{mode,day,exercise,pilot:'A'});
+    assert.equal(game.exercise,exercise);
+    const answers=game.items.map((x,i)=>({i,onset:i*1000,t:i*1000+850,v:calculate(exercise,x)}));
+    const body={id:game.id,answers,input:'keyboard',viewport:'large'};
+    const {game:finished}=await call('finish',body,now+54000);
+    assert.equal(finished.result.score,50);
+    assert.equal(finished.result.input,'keyboard');
+    assert.equal(finished.result.eligible,true);
+    assert.equal((await call('home',{})).records.length,1);
+  }
+  const start=pilot=>call('start',{mode:'practice',exercise:'link',pilot}).then(d=>d.game.items);
+  assert.deepEqual(await start('A'),await start('A'));
+  assert.notDeepEqual(await start('A'),await start('B'));
 });

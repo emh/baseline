@@ -75,7 +75,8 @@ export function pictureTurn(answers,elapsed){
 export function pictureEnd(answers){
   return pictureTurn(answers,150000).start;
 }
-export const versions={rotation:3,words:3,math:2,tracking:4,memory:2,symbols:2,pictures:4};
+export const versions={rotation:3,words:4,math:3,tracking:5,memory:3,symbols:3,pictures:5,
+  add:1,subtract:1,multiply:1,divide:1,echo:3,backwards:1,link:2,towers:3,parallel:3,quantity:3,sides:3,grid:2};
 
 // An early answer advances a rotation pair. A late response can never revive a missed pair.
 export function rotationTurn(answers,elapsed) {
@@ -100,4 +101,8 @@ export function profile(history,through,metric) {
     if(!last.length)return [k,null];
     return [k,{n:last.length,value:Math.round(last.reduce((sum,r)=>sum+r[metric],0)/last.length)}];
   }).filter(([,item])=>item));
+}
+
+export function symbolKey(seed){
+  return shuffle(range(6),random('symbol-key-'+seed));
 }

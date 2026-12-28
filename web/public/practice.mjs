@@ -1,10 +1,8 @@
-import {$} from './api.mjs';
-import {random,range,shuffle,trackingSet} from './model.mjs';
-import {clock} from './library.mjs';
-import {play} from './game.mjs';
-import {drills,alignments,sequences,endOfSpan,triples,comparisons,cloud,puzzles,move,capacity,distance,errorDegrees,mixedDots,dotVisibleMs,dotTrialMs,dotResponse} from './drills.mjs';
+import {$,post,inputContext} from './api.mjs';
+import {random,range,shuffle} from './model.mjs';
+import {clock,duration} from './library.mjs';
+import {drills,operators,endOfSpan,cloud,move,capacity,distance,errorDegrees,dotVisibleMs,dotTrialMs} from './drills.mjs';
 
-const sum=a=>a.reduce((s,v)=>s+v,0);
 const choice=(value,label,extra='')=>`<button data-pick="${value}" ${extra}>${label}</button>`;
 const confirm=()=>choice('ok','Confirm','class="primary"');
 const directions='<div class="choices">'+choice(0,'← Left')+choice(1,'Right →')+'</div>';
@@ -14,52 +12,36 @@ const stack=(state,i)=>`<span class="peg">${range(capacity[i]).map(j=>
 const field=values=>`<svg viewBox="0 0 100 100" aria-hidden="true">${values.map(({x,y,r})=>
   `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</svg>`;
 
-function linkSet(rand){
-  const key='baseline.links.v1';
-  let remaining=[];
-  try{remaining=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
-  if(!Array.isArray(remaining)||remaining.length<5||!remaining.every(i=>Number.isInteger(i)&&triples[i]))
-    remaining=shuffle(range(triples.length),rand);
-  const items=remaining.splice(0,5).map(i=>triples[i]);
-  try{localStorage.setItem(key,JSON.stringify(remaining))}catch{}
-  return items;
-}
-
-export function trackPractice(finish,leave){
-  const items=trackingSet(random(crypto.randomUUID()));
-  const possible=sum(items.map(item=>item.targets.length));
-  const game={id:crypto.randomUUID(),mode:'practice',exercise:'tracking',items,start:3000};
-  return play({game,now:0,localFinish:answers=>{
-    const hits=sum(answers.map(({i,v})=>v.filter(j=>items[i].targets.includes(j)).length));
-    finish({value:hits,unit:' / '+possible,detail:'Targets found in six rounds'});
-  }},null,leave);
-}
-
-export function practice(id,finish,leave){
-  const task=drills[id],rand=random(crypto.randomUUID());
+export function runTrials({game,now},finish,leave){
+  const {exercise:id,items:deck,mode}=game,task=drills[id];
+  const span=id==='echo'||id==='backwards',typed=Object.hasOwn(operators,id);
+  const daily=mode==='daily',storage='baseline.draft.'+game.id;
+  const origin=performance.now()+game.start-now,limit=duration(id);
+  const elapsed=()=>Math.max(0,Math.floor(performance.now()-origin));
+  let answers=[],interrupted=document.hidden||elapsed()>0;
+  if(daily)try{answers=JSON.parse(localStorage.getItem(storage))||[]}catch{}
+  const record=(v,max=limit)=>{
+    if(answers.length!==index)return;
+    answers.push({i:index,t:Math.min(limit,elapsed(),onset+max),v,onset});
+    if(daily)try{localStorage.setItem(storage,JSON.stringify(answers))}catch{}
+  };
   const main=$('#main'),dialog=$('#dialog'),events=new AbortController();
+  const context=inputContext(events.signal);
   const listen=(el,name,fn)=>el.addEventListener(name,fn,{signal:events.signal});
-  const mix=list=>shuffle(list,rand);
-  const deck=({
-    link:()=>linkSet(rand),
-    towers:()=>puzzles(rand),
-    quantity:()=>comparisons(rand),
-    sides:()=>mixedDots(rand),
-    echo:()=>sequences(rand),
-    grid:()=>range(2).map(()=>mix(range(25)).slice(0,3)),
-    parallel:()=>alignments(rand)
-  })[id]();
-  main.innerHTML=`<section class="arena drill ${id}">
-    <div class="gamehead"><button class="exit" aria-label="Leave practice">×</button>
-      <div><small>Practice · ${task.format}</small><strong>${task.title}</strong></div><b id="clock"></b></div>
+  main.innerHTML=`<section class="arena drill ${typed?'link':id}">
+    <div class="gamehead"><button class="exit" aria-label="Leave round">×</button>
+      <div><small>${daily?'Daily':'Practice'} · ${task.format}</small><strong>${task.title}</strong></div><b id="clock"></b></div>
     <div class="meter"><div></div></div><div id="step" class="mono"></div>
     <h2 id="cue"></h2><div id="board"></div><p class="muted" id="note" aria-live="polite"></p>
   </section>`;
   const board=$('#board'),cue=$('#cue'),meter=$('.meter div'),note=$('#note');
   let index=-1,frame,deadline,timeout,onPick,hold,repeat,stopped=false;
-  let signal,early=0,wrong=0;
-  let points=0,completed=0,extra=0,letters=0;
-  const measures=[],review=[];
+  let signal,onset,points=0;
+  index=answers.length-1;
+  if(span)for(const {i,v} of answers){
+    if(v&&String(v)===String(id==='echo'?deck[i]:deck[i].slice().reverse()))points=v.length;
+  }
+  listen(document,'visibilitychange',()=>{if(document.hidden)interrupted=true});
   function release(){clearTimeout(hold);clearInterval(repeat)}
   function stop(){
     stopped=true;release();cancelAnimationFrame(frame);events.abort();
@@ -71,6 +53,7 @@ export function practice(id,finish,leave){
     $('#clock').textContent=ms<1000?'':clock(ms);
   }
   function tick(){
+    if(elapsed()>=limit)return end();
     const ms=deadline-performance.now();
     if(signal&&ms<=dotTrialMs-dotVisibleMs){
       signal.remove();
@@ -81,10 +64,10 @@ export function practice(id,finish,leave){
     if(!stopped)frame=requestAnimationFrame(tick);
   }
   function input(value){
-    if(!dialog.open&&performance.now()<deadline)onPick?.(value);
+    if(!dialog.open&&elapsed()<limit&&performance.now()<deadline)onPick?.(value);
   }
   listen($('.exit'),'click',()=>{
-    dialog.innerHTML='<h2 id="dialog-title">Leave practice?</h2><p>The timer keeps running.</p><button class="primary" id="stay">Keep playing</button> <button class="plain" id="leave">Leave</button>';
+    dialog.innerHTML='<h2 id="dialog-title">Leave round?</h2><p>The timer keeps running.</p><button class="primary" id="stay">Keep playing</button> <button class="plain" id="leave">Leave</button>';
     dialog.showModal();
     $('#stay').onclick=()=>dialog.close();
     $('#leave').onclick=()=>{stop();leave()};
@@ -112,31 +95,19 @@ export function practice(id,finish,leave){
       e.preventDefault();input('ok');
     }
   });
-  function end(){
+  async function end(){
     stop();
-    const result={value:points,unit:' / '+task.count,detail:'Correct',review};
-    if(id==='echo'){
-      result.unit=' taps';
-      result.detail='Longest exact sequence · '+index+' sequences played';
+    main.innerHTML='<p class="waiting">Scoring your round…</p>';
+    try{
+      const data=await post('finish',{id:game.id,answers,interrupted,...context()});
+      try{localStorage.removeItem(storage)}catch{}
+      finish(data.game);
+    }catch(e){
+      if(!main.querySelector('.waiting'))return;
+      main.innerHTML='<section class="center"><h2>Couldn’t save your score</h2><p></p><button class="primary" id="retry">Try again</button><button class="plain" id="back">Go back</button></section>';
+      main.querySelector('p').textContent=e.message;
+      $('#retry').onclick=end;$('#back').onclick=leave;
     }
-    if(id==='link')result.detail='Triples solved';
-    if(id==='towers')result.detail=`Optimal solutions · ${completed} completed · ${extra} extra moves on completed puzzles`;
-    if(id==='sides'&&measures.length){
-      const sorted=measures.sort((a,b)=>a-b),m=sorted.length/2;
-      result.detail=Math.round((sorted[Math.floor(m)]+sorted[Math.ceil(m)-1])/2)+' ms median correct time';
-    }
-    if(id==='sides'){
-      const missed=task.count-points-wrong-early;
-      result.detail=[points?result.detail:'No correct choices',wrong+' wrong',early+' early',missed+' missed'].join(' · ');
-    }
-    if(id==='grid'||id==='parallel'){
-      result.lower=true;
-      result.value=measures.length===task.count?Number((sum(measures)/task.count).toFixed(2)):null;
-      result.unit=id==='grid'?' cells':'°';
-      result.detail=(id==='grid'?letters+' Fs found · ':'')+(result.value==null?
-        `${measures.length} of ${task.count} rounds completed. ${id==='grid'?'Find an F and confirm all dots on both grids.':'Confirm all 12 pairs.'}`:'Mean error · lower is better');
-    }
-    finish(result);
   }
   function feedback(text,delay=800){
     cue.textContent=text;
@@ -146,11 +117,23 @@ export function practice(id,finish,leave){
   }
   function next(){
     index++;
-    if(index===task.count||id==='echo'&&endOfSpan(index,points))return end();
+    if(index===task.count||span&&endOfSpan(index,points))return end();
     $('#step').textContent=(index+1)+' / '+task.count;
     meter.style.transform='scaleX('+(index+1)/task.count+')';
     board.innerHTML='';note.textContent='';
-    ({echo,link,quantity,towers,sides,grid,parallel})[id](deck[index]);
+    onset=elapsed();
+    if(typed)return arithmetic(deck[index]);
+    ({echo,backwards:echo,link,quantity,towers,sides,grid,parallel})[id](deck[index]);
+  }
+  function arithmetic({a,b}){
+    cue.textContent=a+' '+operators[id]+' '+b+' = ?';
+    board.innerHTML='<form><input type="text" aria-label="Answer" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" autocomplete="off" required><button class="primary">Next</button></form>';
+    const box=board.querySelector('input');
+    box.focus({preventScroll:true});
+    wait(limit-elapsed(),end,()=>{
+      if(!/^[0-9]{1,4}$/.test(box.value))return;
+      record(Number(box.value));next();
+    });
   }
   function echo(path){
     $('#step').textContent=path.length+' taps · Attempt '+(index%2+1)+' of 2';
@@ -164,13 +147,13 @@ export function practice(id,finish,leave){
       wait(500,()=>{b.classList.remove('lit');wait(500,pos===path.length?recall:flash)});
     }
     function recall(){
-      cue.textContent='Your turn';
+      onset=elapsed();cue.textContent=id==='echo'?'Your turn':'Your turn · Reverse order';
       const taps=[];
-      wait(10000,()=>feedback('Time’s up'),v=>{
+      wait(10000,()=>{record(null,10000);feedback('Time’s up')},v=>{
         if(taps.includes(+v))return;
-        taps.push(+v);buttons[v].textContent=taps.length;
+        taps.push(+v);buttons[v].classList.add('lit');setTimeout(()=>buttons[v].classList.remove('lit'),180);
         if(taps.length===path.length){
-          const correct=taps.every((n,i)=>path[i]===n);
+          record(taps,10000);const correct=taps.every((n,i)=>path[id==='echo'?i:path.length-1-i]===n);
           if(correct)points=path.length;
           feedback(correct?'Exact match':'Different order');
         }
@@ -178,32 +161,33 @@ export function practice(id,finish,leave){
     }
     flash();
   }
-  function link({clues,answers}){
+  function link({clues,answers:valid}){
     cue.textContent='What word connects all three?';
-    board.innerHTML=`<div class="clues">${mix(clues).map(c=>`<strong>${c}</strong>`).join('')}</div>
+    board.innerHTML=`<div class="clues">${clues.map(c=>`<strong>${c}</strong>`).join('')}</div>
       <form><input aria-label="Answer" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="Your word" required><button class="primary">Check</button></form>
       ${choice('skip','Skip','class="plain"')}`;
     const box=board.querySelector('input');
     box.focus({preventScroll:true});
     function reveal(ok){
-      if(ok)points++;
-      const answer=answers.join(' / ');
-      review.push(clues.join(' · ')+' — '+answer);
+      record(ok?box.value.trim().toUpperCase():null,30000);
+      const answer=valid.join(' / ');
+
       feedback((ok?'Correct · ':'Answer · ')+answer,1350);
     }
     wait(30000,()=>reveal(false),v=>{
       if(v==='skip')return reveal(false);
-      if(answers.includes(box.value.trim().toUpperCase()))return reveal(true);
+      if(valid.includes(box.value.trim().toUpperCase()))return reveal(true);
       note.textContent='Try another word';box.select();
     });
   }
-  function quantity({counts,answer,equalTotal}){
+  function quantity({counts,seed,equalTotal}){
+    const rand=random(seed);
     cue.textContent='Which side had more dots?';
     const groups=counts.map(n=>field(cloud(n,equalTotal?Math.min(...counts)*11:n*11,rand)));
     board.innerHTML='<div class="clouds">'+groups.join('')+'</div>'+directions;
     const clouds=board.firstElementChild;
     function choose(v){
-      if(+v===answer)points++;
+      record(v<0||elapsed()-onset>=2200?null:+v,2200);
       clouds.style.visibility='hidden';
       board.querySelectorAll('button').forEach(b=>b.disabled=true);
       wait(1000,next);
@@ -211,7 +195,7 @@ export function practice(id,finish,leave){
     }
     wait(200,()=>{
       clouds.style.visibility='hidden';
-      wait(2000,()=>choose(-1),choose);
+      wait(Math.max(0,2200-elapsed()+onset),()=>choose(-1),choose);
     },choose);
   }
   function sides(trial){
@@ -219,18 +203,14 @@ export function practice(id,finish,leave){
     board.innerHTML=`<div class="clouds"><div></div><div></div></div>${directions}`;
     board.firstElementChild.children[trial.side].innerHTML=`<i class="signal ${trial.opposite?'striped':''}"></i>`;
     signal=board.querySelector('.signal');
-    wait(dotTrialMs,next,v=>{
+    wait(dotTrialMs,()=>{record(null,dotTrialMs);next()},v=>{
       onPick=null;
-      const ms=performance.now()-start;
-      const response=dotResponse(trial,+v,ms);
-      if(response==='early')early++;
-      if(response==='wrong')wrong++;
-      if(response==='correct'){points++;measures.push(ms)}
+      record(elapsed()-onset>=dotTrialMs?null:+v,dotTrialMs);
     });
-    const start=deadline-dotTrialMs;
     $('#clock').textContent='';
   }
   function towers({start,goal,minimum}){
+    const trace=[];
     let current=start,from=null,moves=0;
     cue.textContent='Match in '+minimum+' moves';
     board.innerHTML=`<div class="mono">Goal</div><div class="towerset goal">${capacity.map((_,i)=>stack(goal,i)).join('')}</div>
@@ -240,7 +220,7 @@ export function practice(id,finish,leave){
       $('.playset').innerHTML=current.map((s,i)=>choice(i,stack(current,i),`aria-pressed="${from===i}" aria-label="Tower ${i+1}, ${s||'empty'}"`)).join('');
     }
     paint();
-    wait(45000,()=>feedback('Time’s up'),v=>{
+    wait(45000,()=>{record(trace,45000);feedback('Time’s up')},v=>{
       const to=+v;
       note.textContent='';
       if(from===null){if(current[to])from=to}
@@ -248,51 +228,58 @@ export function practice(id,finish,leave){
       else{
         const changed=move(current,from,to);
         if(!changed){note.textContent='Choose a tower with space';return}
+        if(trace.length>=500)return;
+        trace.push([from,to,Math.min(45000,elapsed()-onset)]);
         current=changed;from=null;moves++;
       }
       paint();
       if(current.join('/')===goal.join('/')){
-        completed++;extra+=moves-minimum;
+        record(trace,45000);
         if(moves===minimum)points++;
         feedback(moves===minimum?'Optimal solution':'Solved in '+moves+' moves',1100);
       }
     });
   }
-  function grid(targets){
+  function grid({targets,seed}){
+    const rand=random(seed),taps=[];let start;
     const n=targets.length;
     cue.textContent='Remember the '+n+' dots';
     board.innerHTML='<div class="squares">'+cells(25,i=>targets.includes(i)?'●':'')+'</div>';
-    let found=0;
+    const hits=[0,0];
     function distract(){
-      const fs=mix(range(25)).slice(0,7);
+      const fs=shuffle(range(25),rand).slice(0,7);
       board.innerHTML='<div class="squares lettersGrid">'+cells(25,i=>fs.includes(i)?'F':'E')+'</div>';
       return fs;
     }
     wait(3000,()=>{
       cue.textContent='Tap every F';
-      let fs=distract();
+      start=elapsed();let fs=distract();
       wait(8000,recall,v=>{
         const b=board.querySelectorAll('button')[v];
         if(b.disabled)return;
-        b.disabled=true;
+        const ms=elapsed()-start;
+        if(ms>=8000||taps.length>=250)return;
+        taps.push([+v,ms]);b.disabled=true;
         if(fs.includes(+v)){
-          found++;letters++;b.textContent='✓';
+          hits[+(ms>=4000)]++;b.textContent='✓';
           fs=fs.filter(x=>x!==+v);
           if(!fs.length)fs=distract();
         }else b.textContent='×';
       });
     });
     function recall(){
-      cue.textContent='Put the '+n+' dots back';
+      onset=elapsed();cue.textContent='Put the '+n+' dots back';
       board.innerHTML='<div class="squares">'+cells(25,()=> '')+'</div>'+confirm();
       const done=board.lastElementChild;
       done.disabled=true;
       let picks=[];
-      wait(15000,()=>feedback('Time’s up'),v=>{
+      wait(15000,()=>{record({taps,picks:null},15000);feedback('Time’s up')},v=>{
         if(v==='ok'){
-          if(!found)return feedback('Find an F to score',1400);
+          record({taps,picks},15000);
+          const found=hits[0]+hits[1];
+          if(found<3||!hits.every(Boolean)||found*2<=taps.length)return feedback('Keep finding Fs in both halves',1400);
           const error=distance(targets,picks)/n;
-          measures.push(error);feedback(error?error.toFixed(2)+' cells away':'Exact match',1200);
+          feedback(error?error.toFixed(2)+' cells away':'Exact match',1200);
           return;
         }
         if(picks.includes(+v))picks=picks.filter(x=>x!==+v);
@@ -302,28 +289,60 @@ export function practice(id,finish,leave){
       });
     }
   }
-  function parallel({angle,start,scale}){
+  function parallel({angle,start,scale,left,right}){
+    let turns='';
     let turn=start;
     cue.textContent='Make the lines parallel';
-    const line=(x,length,a)=>`<line x1="${x-length}" x2="${x+length}" y1="80" y2="80" transform="rotate(${a} ${x} 80)"/>`;
-    board.innerHTML=`<svg class="angles" viewBox="0 0 320 160">${line(80,66,angle)+line(240,66*scale,turn)}</svg>
+    const line=([x,y],length,a)=>`<line x1="${x-length}" x2="${x+length}" y1="${y}" y2="${y}" transform="rotate(${a} ${x} ${y})"/>`;
+    board.innerHTML=`<svg class="angles" viewBox="0 0 320 210">${line(left,62,angle)+line(right,62*scale,turn)}</svg>
       <div class="choices">${choice(0,'↶','data-hold aria-label="Counterclockwise"')}${choice(1,'↷','data-hold aria-label="Clockwise"')}</div>${confirm()}`;
-    wait(15000,()=>feedback('Time’s up'),v=>{
+    wait(limit-elapsed(),end,v=>{
       if(v==='ok'){
         const error=errorDegrees(turn,angle);
-        measures.push(error);feedback(error+'° off');
+        record(turns);feedback(error+'° off');
       }else{
+        if(turns.length>=5000)return;turns+=v;
         turn+=+v?2:-2;
-        $('.angles line:last-child').setAttribute('transform',`rotate(${turn} 240 80)`);
+        $('.angles line:last-child').setAttribute('transform',`rotate(${turn} ${right.join(' ')})`);
       }
     });
   }
   cue.textContent='Get ready';
   board.innerHTML='<div class="countdown">3</div>';
-  function countdown(n){
-    $('.countdown').textContent=n;
-    wait(1000,n===1?next:()=>countdown(n-1));
+  function countdown(){
+    const ms=origin-performance.now();
+    if(ms<=0)return next();
+    $('.countdown').textContent=Math.ceil(ms/1000);
+    wait(Math.min(ms,1000),countdown);
+    $('#clock').textContent='';
   }
-  countdown(3);tick();
+  countdown();tick();
   return stop;
+}
+
+export function numberWarmup(id,begin,leave){
+  const main=$('#main');
+  const examples={add:[[24,13,37],[46,25,71]],subtract:[[67,15,52],[54,16,38]],multiply:[[6,7,42],[13,4,52]],divide:[[42,7,6],[52,4,13]]};
+  let i=0;
+  main.innerHTML=`<section class="arena drill link"><div class="gamehead"><button class="exit" aria-label="Cancel warm-up">×</button><strong>Unscored warm-up</strong></div>
+    <h2 id="cue"></h2><div id="board"><form><input inputmode="numeric" aria-label="Answer" pattern="[0-9]{1,4}" required maxlength="4" autocomplete="off"><button class="primary">Check</button></form></div>
+    <p id="feedback" role="status"></p><button id="continue" class="primary" hidden></button></section>`;
+  const box=$('#board input'),button=$('#continue');
+  function show(){
+    const [a,b]=examples[id][i];
+    $('#cue').textContent=a+' '+operators[id]+' '+b+' = ?';
+    button.hidden=true;$('#feedback').textContent='Example '+(i+1)+' of 2';
+    $('#board form').reset();$('#board form').hidden=false;box.focus();
+  }
+  $('.exit').onclick=leave;
+  $('#board form').onsubmit=e=>{
+    e.preventDefault();
+    const answer=examples[id][i][2];
+    $('#feedback').textContent=+box.value===answer?'Correct!':'The answer is '+answer+'.';
+    $('#board form').hidden=true;
+    button.textContent=i?'Start timed round':'Next example';button.hidden=false;button.focus();
+  };
+  button.onclick=()=>++i===2?begin():show();
+  show();
+  return ()=>{};
 }

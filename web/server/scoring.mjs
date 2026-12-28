@@ -1,3 +1,5 @@
+import {drills} from '../public/drills.mjs';
+import {grade} from './trials.mjs';
 import {rotationTurn,stepMs,pictureTurn,versions} from '../public/model.mjs';
 import {accepts} from './words.mjs';
 import {duration} from '../public/library.mjs';
@@ -13,7 +15,7 @@ function median(values) {
 
 export function score(id,items,answers,elapsed,quality={}){
   const version=quality.version??versions[id];
-  const current=version===versions[id];
+  if(Object.hasOwn(drills,id))return grade(id,items,answers,elapsed,duration(id),{...quality,version},requireAnswer);
   const angleTimes={},rotationTimes=[],recognitionTimes=[];
   let ignored=0;
   const limit=duration(id);
@@ -26,8 +28,12 @@ export function score(id,items,answers,elapsed,quality={}){
     const {i,t,v}=a;
     requireAnswer(Number.isInteger(t)&&t>=0&&t>=previous&&t<limit&&t<=elapsed+750);
     if(stepMs[id]) requireAnswer(Math.floor(t/stepMs[id])===i);
+    if(id==='memory'&&a.onset!=null){
+      requireAnswer(Number.isInteger(a.onset)&&a.onset>=i*1750&&a.onset<=t);
+      if(items[i]===items[i-2])recognitionTimes.push(t-a.onset);
+    }
     if(id==='pictures'){
-      if(!current)requireAnswer(Math.floor(t/3000)===i);
+      if(version<4)requireAnswer(Math.floor(t/3000)===i);
       else{
         const turn=pictureTurn(answers.slice(0,index),t);
         const onset=a.onset??turn.start;
@@ -104,7 +110,7 @@ export function score(id,items,answers,elapsed,quality={}){
     ? items.reduce((n,item)=>n+item.targets.length,0)
     : {rotation:24,memory:60,pictures:50,words:20}[id]??answers.length;
   const accuracy=id==='memory'?percent((hits/15+1-falseAlarms/45)/2):percent(correct/Math.max(1,possible));
-  const points=id==='symbols'&&current?median(times):
+  const points=id==='symbols'&&version>=2?median(times):
     ({math:correct-wrong,symbols:correct-wrong*.5,memory:accuracy}[id]??correct);
   const valid=answers.length>0;
   // Eligibility affects comparisons only. Always return the actual outcome.
@@ -113,9 +119,13 @@ export function score(id,items,answers,elapsed,quality={}){
   else if(quality.interrupted)reason='The round was interrupted.';
   else if(id==='symbols'&&(correct<6||accuracy<50||answers.some(a=>a.onset==null)))
     reason='Timing requires six correct matches, at least 50% accuracy and complete timing data.';
+  else if(['math','symbols'].includes(id)&&version>=3&&answers.length<n&&answers.at(-1).t<limit*.75)
+    reason='No responses in the last quarter.';
   else if(id==='math'&&answers.length<6)reason='Fewer than six problems attempted.';
   else if(id==='rotation'&&answers.length<6)reason='Fewer than six pairs answered.';
   else if(id==='memory'&&answers.length<3)reason='Fewer than three responses recorded.';
+  else if(id==='memory'&&version>=3&&new Set(answers.map(a=>Math.floor((a.i-2)/20))).size<3)
+    reason='Mark at least one response in each third.';
   else if(id==='tracking'&&answers.length<6)reason='One or more tracking rounds had no selections.';
   else if(id==='tracking'&&(!Number.isFinite(quality.frameMs)||quality.frameMs>30))
     reason='Motion was not smooth enough for a fair comparison.';
@@ -124,7 +134,17 @@ export function score(id,items,answers,elapsed,quality={}){
   if(rotationTimes.length)for(const {angle} of items)angleTimes[angle]??=[];
   const byAngle=Object.entries(angleTimes).map(([angle,values])=>({angle,ms:median(values),n:values.length}));
   const meanHitMs=recognitionTimes.length?Math.round(recognitionTimes.reduce((a,b)=>a+b,0)/recognitionTimes.length):null;
-  return {exercise:id,version,valid,eligible:!reason,reason,byAngle,meanHitMs,ignored,
+  const notes=[];
+  if(id==='tracking')for(const k of new Set(items.map(x=>x.targets.length))){
+    const found=flags.filter((_,i)=>items[i].targets.length===k);
+    notes.push(k+' targets · '+found.reduce((s,x)=>s+x,0)+' of '+found.length*k+' found');
+  }
+  if(id==='memory'&&version>=3)for(const part of [0,1,2]){
+    const marks=answers.filter(a=>Math.floor((a.i-2)/20)===part);
+    const caught=marks.filter(({i})=>items[i]===items[i-2]).length;
+    notes.push('Third '+(part+1)+' · '+caught+' hits · '+(marks.length-caught)+' false alarms');
+  }
+  return {exercise:id,version,valid,notes,eligible:!reason,reason,byAngle,meanHitMs,ignored,
     rotationTimes:rotationTimes.length?rotationTimes:undefined,
     frameMs:quality.frameMs??null,score:valid?points:null,accuracy:valid?accuracy:null,correct:valid?correct:0,
     possible,wrong,hits,falseAlarms,median:median(times),attempted:answers.length,flags:valid?flags:[]};

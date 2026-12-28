@@ -34,18 +34,18 @@ async function visit(db,request,user,body){
 
 async function history(db,user,now){
   const {results}=await db.prepare(
-    "SELECT day,exercise,version,score,accuracy FROM games WHERE visitor_id=? AND mode='daily' AND interrupted=0 AND score IS NOT NULL ORDER BY day DESC LIMIT 365"
+    "SELECT day,exercise,version,score,json_extract(result,'$.attempted') AS attempted,elapsed_ms AS elapsed FROM games WHERE visitor_id=? AND mode='daily' AND interrupted=0 AND score IS NOT NULL ORDER BY day DESC LIMIT 365"
   ).bind(user).all();
   if(!results.length)return [];
   // One grouped query, scoped to this player's editions. Only settled editions get a rank.
   const {results:ranks}=await db.prepare(
     "WITH mine AS (SELECT day,exercise,version,score FROM games WHERE visitor_id=? AND mode='daily' AND interrupted=0 AND score IS NOT NULL ORDER BY day DESC LIMIT 365) "+
-    "SELECT m.day,COUNT(*) AS n,SUM(CASE WHEN m.exercise='symbols' AND m.version>=2 THEN g.score>m.score ELSE g.score<m.score END) AS lower,SUM(g.score=m.score) AS tied FROM mine m "+
+    "SELECT m.day,COUNT(*) AS n,SUM(CASE WHEN (m.exercise='symbols' AND m.version>=2) OR m.exercise IN ('grid','parallel') THEN g.score>m.score ELSE g.score<m.score END) AS lower,SUM(g.score=m.score) AS tied FROM mine m "+
     "JOIN games g ON g.day=m.day AND g.version=m.version AND g.exercise=m.exercise "+
     "WHERE g.mode='daily' AND g.interrupted=0 AND g.score IS NOT NULL AND m.day<? GROUP BY m.day"
   ).bind(user,utc(now-grace)).all();
-  const percentiles=new Map(ranks.map(r=>[r.day,rank(r.lower,r.tied,r.n)]));
-  return results.map(r=>({...r,rank:percentiles.get(r.day)??null}));
+  const percentiles=new Map(ranks.map(r=>[r.day,{rank:rank(r.lower,r.tied,r.n),players:r.n,tied:r.tied}]));
+  return results.map(r=>({...r,rank:null,...percentiles.get(r.day)}));
 }
 
 function session(row,items){
@@ -83,9 +83,16 @@ async function startGame(db,user,body,today,now){
         .bind(today.day,exercise,version,JSON.stringify(items)).run();
     }
   }
+  let seed=crypto.randomUUID();
+  if(practice&&exercise==='symbols'&&uuid.test(body.seed))seed=body.seed;
+  if(practice&&['A','B'].includes(body.pilot))seed='pilot-'+body.pilot;
+  else if(practice&&exercise==='link'){
+    const n=await db.prepare("SELECT COUNT(*) AS n FROM games WHERE visitor_id=? AND exercise='link' AND mode='practice'").bind(user).first('n');
+    seed='pack-'+((parseInt(user.slice(0,4),16)+n)%16)+'-'+seed;
+  }
   const insert=practice
     ?db.prepare("INSERT INTO games(id,visitor_id,day,exercise,mode,version,practice_seed,start_ms) VALUES(?,?,?,?,'practice',?,?,?)")
-        .bind(id,user,today.day,exercise,version,crypto.randomUUID(),now+3000)
+        .bind(id,user,today.day,exercise,version,seed,now+3000)
     :db.prepare("INSERT OR IGNORE INTO games(id,visitor_id,day,exercise,mode,version,start_ms) SELECT ?,?,day,exercise,'daily',version,? FROM editions WHERE day=?")
         .bind(id,user,now+3000,today.day);
   const select=practice?db.prepare('SELECT * FROM games WHERE id=?').bind(id):
@@ -110,6 +117,11 @@ export async function route(request,db,now=Date.now()){
   if(!body||typeof body!=='object')return error('Invalid request.');
   const {today,days}=calendar(utc(now));
   const action=url.pathname.slice('/api/'.length);
+  // Keep a started edition stable even when the schedule changes mid-day.
+  if(action==='home'||action==='start'){
+    const pinned=await db.prepare('SELECT exercise FROM editions WHERE day=?').bind(today.day).first();
+    if(pinned)today.exercise=pinned.exercise;
+  }
   if(action==='home'){
     await visit(db,request,user,body);
     const [row,records,shared]=await Promise.all([
@@ -157,6 +169,12 @@ export async function route(request,db,now=Date.now()){
   const result=score(row.exercise,items,body.answers,elapsed,{version:row.version,interrupted:!!body.interrupted,frameMs});
   if(row.exercise==='pictures'&&elapsed<(row.version>=4?pictureEnd(body.answers):limit)-100)
     return error('This round is still running.',409);
+  if(row.exercise==='memory'&&Number.isInteger(body.maxDelay))result.maxDelay=body.maxDelay;
+  if(row.exercise==='words'&&Array.isArray(body.exposure)&&body.exposure.length===items.length&&
+     body.exposure.every(n=>Number.isInteger(n)&&n>=0&&n<=limit))result.exposure=body.exposure;
+  result.elapsed=Math.min(limit,elapsed);
+  result.input=['touch','mouse','keyboard','mixed','pen'].includes(body.input)?body.input:null;
+  result.viewport=['small','large'].includes(body.viewport)?body.viewport:null;
   const responses=body.answers.map(({i,t,v,onset})=>({i,t,v,onset:Number.isInteger(onset)?onset:undefined}));
   const elapsedMs=Math.min(limit,elapsed);
   const [,read]=await db.batch([

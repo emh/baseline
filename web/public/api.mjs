@@ -41,3 +41,11 @@ export async function share(text){
     if(e.name!=='AbortError')window.prompt('Copy and share',text);
   }
 }
+
+export function inputContext(signal){
+  const modes=new Set();
+  document.addEventListener('pointerdown',e=>modes.add(e.pointerType),{signal});
+  document.addEventListener('keydown',()=>modes.add('keyboard'),{signal});
+  const viewport=innerWidth<700?'small':'large';
+  return ()=>({viewport,input:modes.size>1?'mixed':[...modes][0]});
+}

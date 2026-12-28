@@ -23,6 +23,9 @@ const stamp={
   pictures:block(5,9,54,46,'#fb9fb6',4)+circle(19,23,6,paper)+path('M5 47 21 33 29 39 42 24 59 42V50Q59 55 54 55H10Q5 55 5 50Z',paper),
   symbols:circle(18,18,12,'#8adac4')+path('M48 5 60 29H36Z',paper)+block(7,37,22,22,paper,1)+path('M48 34 61 47 48 60 35 47Z','#8adac4')
 };
+stamp.backwards=stamp.echo;
+for(const [key,sign] of Object.entries({add:'+',subtract:'−',multiply:'×',divide:'÷'}))
+  stamp[key]=block(6,6,52,52,'#ffcc59',8)+word(32,46,44,sign);
 export const icon=id=>svg(stamp[id]);
 export const arrow=svg(path('M4 12H20M13 5L20 12 13 19'),'0 0 24 24');
 export const timer=svg(circle(12,12,9,'none')+path('M12 7V12L15 14'),'0 0 24 24');

@@ -1,5 +1,5 @@
 import {cubePair} from './cubes.mjs';
-import {$,post} from './api.mjs';
+import {$,post,inputContext} from './api.mjs';
 import {clock,duration,library} from './library.mjs';
 import {stepMs,trajectory,rotationTurn,pictureTurn,pictureEnd,range} from './model.mjs';
 import {shape,pattern,glyph,scene} from './art.mjs';
@@ -13,11 +13,19 @@ const caption={
   symbols:'Choose the matching column.'
 };
 
-export function play({game,now,localFinish},onComplete,onLeave){
+export function play({game,now},onComplete,onLeave){
   const {id,exercise:key,items,mode}=game;
   const task=library[key],limit=duration(key),daily=mode==='daily';
   const origin=performance.now()+game.start-now;
   const elapsed=()=>Math.floor(performance.now()-origin);
+  const exposure=Array(20).fill(0);
+  let wordShown=-1;
+  function logExposure(){
+    if(wordShown<0)return;
+    exposure[wordShown]+=Math.max(0,Math.min(limit,elapsed())-onset);
+    wordShown=-1;
+  }
+  let maxDelay=0,previousPattern=-1;
   const storage='baseline.draft.'+id;
   let answers=[],interrupted=elapsed()>0;
   if(daily)try{answers=JSON.parse(localStorage.getItem(storage))||[]}catch{}
@@ -32,6 +40,7 @@ export function play({game,now,localFinish},onComplete,onLeave){
   const paced=stepMs[key]??(key==='pictures'&&!pictures?3000:0);
   let wordIndex=key==='words'?items.findIndex((_,i)=>!has(i)):0;
   const events=new AbortController();
+  const context=inputContext(events.signal);
   const listen=(el,event,fn)=>el.addEventListener(event,fn,{signal:events.signal});
   const main=$('#main');
   main.innerHTML=`<section class="arena">
@@ -68,7 +77,9 @@ export function play({game,now,localFinish},onComplete,onLeave){
     main.innerHTML='<p class="waiting">Scoring your round…</p>';
     try{
       const frameMs=key==='tracking'?Math.max(...motion.map(r=>r.frames?r.ms/r.frames:5000)):undefined;
-      const data=await post('finish',{id,answers,interrupted,frameMs});
+      logExposure();
+      const data=await post('finish',{id,answers,interrupted,...context(),frameMs,
+        exposure:key==='words'?exposure:undefined,maxDelay:key==='memory'?maxDelay:undefined});
       try{localStorage.removeItem(storage)}catch{}
       onComplete(data.game);
     }catch(e){
@@ -84,7 +95,6 @@ export function play({game,now,localFinish},onComplete,onLeave){
     if(done)return;
     stop();
 
-    if(localFinish)return localFinish(answers);
     await submit();
   }
   function moveWord(delta){
@@ -106,7 +116,7 @@ export function play({game,now,localFinish},onComplete,onLeave){
   function check(t){
     const i=wordIndex,v=typed.map(j=>items[i][j]).join('');
     if(dictionary.has(v)){
-      answers.push({i,v,t});
+      answers.push({i,v,t,onset});
       save();
       moveWord(1);
       index=-1;
@@ -146,7 +156,7 @@ export function play({game,now,localFinish},onComplete,onLeave){
       if(selected.length)answers.push({i,v:selected,t});
     }else{
       if(has(i)||key==='memory'&&i<2)return;
-      answers.push({i,v,t,...(['symbols','rotation','pictures'].includes(key)?{onset}:{})});
+      answers.push({i,v,t,...(['symbols','rotation','pictures','memory'].includes(key)?{onset}:{})});
       if(kinds[key]){
         $('#match').disabled=true;
         $('#match').textContent='Marked ✓';
@@ -201,7 +211,7 @@ export function play({game,now,localFinish},onComplete,onLeave){
         break;
       }
       case 'tracking':
-        frames=trajectory(item.path,i);
+        frames=trajectory(item.path,item.speed??i);
         selected=answers.find(a=>a.i===i)?.v??[];
         // Paint the whole moving field in SVG, independent of native button layout.
         board.innerHTML=`<div class="field">
@@ -260,9 +270,14 @@ export function play({game,now,localFinish},onComplete,onLeave){
         view=next;
         if(view==='blank'){index=-1;if(!pictures)board.innerHTML=''}
         else{
+          if(key==='words'){logExposure();wordShown=i}
           draw(i);
           // Approximate onset in the animation frame that submits the new prompt.
           onset=elapsed();
+          if(key==='memory'){
+            maxDelay=Math.max(maxDelay,onset-(previousPattern+1)*1750);
+            previousPattern=i;
+          }
         }
       }
       if(key==='rotation'&&index>=0)$('.pairTime div').style.transform='scaleX('+(1-(t-turn.start)/5000)+')';
@@ -280,11 +295,12 @@ export function play({game,now,localFinish},onComplete,onLeave){
 }
 
 // Familiarization happens before the Worker allocates a timed attempt.
-export function warmup(key,begin,cancel){
+export function warmup(key,begin,cancel,mapping){
   const symbol=key==='symbols';
-  const examples=[['73 − 28',[45,55],0],['56 − 13',[42,43],1],['82 − 47',[25,35],1]];
+  const examples=[['73 − 28',[45,55],0],['56 − 13',[42,43],1],['82 − 47',[25,35],1],['61 − 25',[36,37],0]];
   const events=new AbortController();
   const main=$('#main');
+  const count=symbol?3:examples.length;
   let i=0,answered=false;
   main.innerHTML=`<section class="arena"><div class="gamehead"><button class="exit" aria-label="Cancel warm-up">×</button>
     <div><small>Unscored warm-up</small><strong>${library[key].title}</strong></div></div>
@@ -296,11 +312,11 @@ export function warmup(key,begin,cancel){
   function show(){
     answered=false;
     next.hidden=true;
-    $('#step').textContent=(i+1)+' / 3';
+    $('#step').textContent=(i+1)+' / '+count;
     $('#feedback').textContent='The timer starts after the warm-up.';
     board.innerHTML=symbol?
-      `<div class="sample">${glyph([4,0,2][i])}</div>
-       <div class="key"><b>1</b><b>2</b><b>3</b>${range(6).map(glyph).join('')}</div>
+      `<div class="sample">${glyph(mapping[[4,0,2][i]])}</div>
+       <div class="key"><b>1</b><b>2</b><b>3</b>${mapping.map(glyph).join('')}</div>
        <div class="choices">${range(3).map(j=>`<button data-v="${j}">${j+1}</button>`).join('')}</div>`:
       `<div class="equation">${examples[i][0]}</div>${choices(examples[i][1])}`;
   }
@@ -313,11 +329,11 @@ export function warmup(key,begin,cancel){
       if(+b.dataset.v===right)b.classList.add('right');
     }
     $('#feedback').textContent=v===right?'Correct!':'The answer is '+(symbol?right+1:examples[i][1][right])+'.';
-    next.textContent=i===2?'Start timed round':'Next example';
+    next.textContent=i===count-1?'Start timed round':'Next example';
     next.hidden=false;
     next.focus({preventScroll:true});
   }
-  next.onclick=()=>{if(++i<3)show();else{stop();begin()}};
+  next.onclick=()=>{if(++i<count)show();else{stop();begin()}};
   board.onclick=e=>{
     const b=e.target.closest('[data-v]');
     if(b)choose(+b.dataset.v);
