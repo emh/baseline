@@ -1,5 +1,5 @@
 import {calendar,createSet,exerciseVersion,utc,DAY} from './exercises.mjs';
-import {score,BadAnswers,rank} from './scoring.mjs';
+import {score,BadAnswers} from './scoring.mjs';
 import {stepMs,pictureEnd} from '../public/model.mjs';
 import {duration,ids,retired} from '../public/library.mjs';
 import {accepts,vocabulary} from './words.mjs';
@@ -32,20 +32,11 @@ async function visit(db,request,user,body){
   ]);
 }
 
-async function history(db,user,now){
+async function history(db,user){
   const {results}=await db.prepare(
     "SELECT day,exercise,version,score,json_extract(result,'$.attempted') AS attempted,elapsed_ms AS elapsed FROM games WHERE visitor_id=? AND mode='daily' AND interrupted=0 AND score IS NOT NULL ORDER BY day DESC LIMIT 365"
   ).bind(user).all();
-  if(!results.length)return [];
-  // One grouped query, scoped to this player's editions. Only settled editions get a rank.
-  const {results:ranks}=await db.prepare(
-    "WITH mine AS (SELECT day,exercise,version,score FROM games WHERE visitor_id=? AND mode='daily' AND interrupted=0 AND score IS NOT NULL ORDER BY day DESC LIMIT 365) "+
-    "SELECT m.day,COUNT(*) AS n,SUM(CASE WHEN (m.exercise='symbols' AND m.version>=2) OR m.exercise IN ('grid','parallel') THEN g.score>m.score ELSE g.score<m.score END) AS lower,SUM(g.score=m.score) AS tied FROM mine m "+
-    "JOIN games g ON g.day=m.day AND g.version=m.version AND g.exercise=m.exercise "+
-    "WHERE g.mode='daily' AND g.interrupted=0 AND g.score IS NOT NULL AND m.day<? GROUP BY m.day"
-  ).bind(user,utc(now-grace)).all();
-  const percentiles=new Map(ranks.map(r=>[r.day,{rank:rank(r.lower,r.tied,r.n),players:r.n,tied:r.tied}]));
-  return results.map(r=>({...r,rank:null,...percentiles.get(r.day)}));
+  return results;
 }
 
 function session(row,items){
@@ -125,12 +116,14 @@ export async function route(request,db,now=Date.now()){
   }
   if(action==='home'){
     await visit(db,request,user,body);
-    const [row,records,shared]=await Promise.all([
+    const [row,records,shared,rounds]=await Promise.all([
       db.prepare("SELECT * FROM games WHERE visitor_id=? AND day=? AND mode='daily'").bind(user,today.day).first(),
-      history(db,user,now),
-      db.prepare('SELECT id FROM comparisons WHERE owner=?').bind(user).first()
+      history(db,user),
+      db.prepare('SELECT id FROM comparisons WHERE owner=?').bind(user).first(),
+      // Private beta timeline. Never include practice in comparison snapshots.
+      db.prepare("SELECT day,exercise,version,score,mode FROM games WHERE visitor_id=? AND interrupted=0 AND score IS NOT NULL ORDER BY completed_at DESC,start_ms DESC,id DESC LIMIT 365").bind(user).all()
     ]);
-    return json({today,days,game:session(row),records,shareId:shared?.id??null,now:Date.now()});
+    return json({today,days,game:session(row),records,rounds:rounds.results.reverse(),shareId:shared?.id??null,now:Date.now()});
   }
   if(action==='start')return startGame(db,user,body,today,now);
   if(action==='compare'){
@@ -139,7 +132,7 @@ export async function route(request,db,now=Date.now()){
     return row?json({records:JSON.parse(row.snapshot)}):error('This comparison has been removed.',404);
   }
   if(action==='share'){
-    const records=await history(db,user,now);
+    const records=await history(db,user);
     if(!records.length)return error('Finish a daily challenge first.');
     const key=crypto.randomUUID();
     await db.prepare('INSERT OR REPLACE INTO comparisons(id,owner,snapshot) VALUES(?,?,?)')

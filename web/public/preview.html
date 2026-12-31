@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Baseline · Share study</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+body{padding:28px 0 60px}
+header{padding:0 0 22px;justify-content:space-between}
+header,.tools,.cardtop,.presets{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header .brand img{display:inline}
+section{padding-top:32px}
+h1{font-size:clamp(38px,5vw,56px);margin:12px 0 18px}
+p{max-width:68ch;color:var(--muted)}
+.tools,.presets{margin:18px 0}
+.tools button,.presets button,.cardtop button{border:1px solid var(--line);border-radius:30px;padding:9px 16px;font-size:14px}
+button[aria-pressed=true]{background:var(--ink);color:white}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr));gap:14px}
+article,.lab{background:white;border-radius:18px;padding:22px;border:1px solid var(--line)}
+article{display:flex;flex-direction:column}
+.cardtop{justify-content:space-between;margin-bottom:20px}
+.cardtop svg{width:38px}
+.message{white-space:pre-wrap;font-size:17px;line-height:1.42;letter-spacing:-.2px;font-weight:500;flex:1}
+article p{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}
+.lab label{display:grid;grid-template-columns:1fr 78px 36px;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.lab input{font:14px var(--mono);min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px}
+.lab output{text-align:right;font-weight:bold}
+.lab h3{font-size:16px;margin:14px 0 5px}
+#visual{position:sticky;top:22px;align-self:start}
+#visual svg{overflow:visible}
+a{font-size:15px}
+@media(max-width:750px){.lab{display:block;padding:15px}#visual{position:static}.lab label{font-size:13px}}
+</style></head>
+<body><header class="wrap"><span class="brand"><img src="mark.svg" alt="">Baseline</span><span class="mono">Design study · Sample data</span><a href="#lab">Try the radar ↓</a></header>
+<main class="wrap"><section><div class="mono">01 / Share formats</div><h1>Sixteen days of Baseline</h1>
+<p>Same header, one score and a link to play. Compare the story of each round with a compact progress bar. These are invented results. Nothing here changes your profile.</p>
+<div class="tools"><button id="events" aria-pressed="true">A · Round by round</button><button id="strip" aria-pressed="false">B · Target bar</button></div>
+<div id="cards"></div></section>
+<section id="lab"><div class="mono">02 / Profile</div><h1>One scale, seven areas</h1>
+<p>Change any raw score to explore the chart. Each game has one sample round. Your beta profile averages up to four. The proposed targets are adjustable design choices.</p>
+<div class="lab"><div id="visual"><div id="plot"></div><div class="presets"><button data-level="-1">Example</button><button data-level="1">All 50</button><button data-level="2">All 75</button><button data-level="3">All 100</button></div><p>Each area averages the games you’ve played. The two paths share one vote. Compare the shape with the dashed 75 ring to see where you’ve reached the strong target.</p></div><div id="controls"></div></div></section></main>
+<script type="module" src="preview.mjs"></script></body></html>

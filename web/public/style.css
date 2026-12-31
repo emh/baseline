@@ -267,3 +267,10 @@ td:first-child,th:first-child{text-align:left}
 .lineKey span:nth-child(2):before{border-top:dashed 4px #245ca6}
 .lineKey span:nth-child(3):before{border-top:dotted 4px #b44014}
 @media(max-height:690px){.redraw.arena{padding:12px 0}.redraw .meter{margin:10px 0}.redraw #cue{margin:6px auto 10px}.redraw #note{font-size:14px}.sketch{width:min(100%,47svh)}}
+.profilegrid{margin-top:24px}
+.roundLabel{text-align:center;font-size:14px;color:var(--muted);min-height:2.4em}
+.goalTable{margin:22px auto}
+.goalTable summary{cursor:pointer;font-weight:600}
+.goalTable p{margin:12px 0}
+.goalTable th[colspan]{padding-top:20px;color:var(--muted)}
+@media(max-width:540px){.goalTable table{font-size:13px}.profilegrid td{padding:8px 3px}}

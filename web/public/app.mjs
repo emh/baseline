@@ -29,7 +29,7 @@ function explain(id,daily){
 }
 function help(){
   openDialog('About Baseline',`<p>One mental challenge a day, shared by everyone. Our ${ids.length} games rotate in shuffled cycles. You get one scored attempt per day. A new challenge arrives at midnight UTC.</p>
-    <p>Try any exercise in <a href="#practice">Practice</a> without changing your scores. See your daily results in <a href="#profile">Profile</a>, or read about the original experiments in <a href="#science">Science</a>.</p>
+    <p>Try any exercise in <a href="#practice">Practice</a> to update your private beta chart. See your results in <a href="#profile">Profile</a>, or read about the original experiments in <a href="#science">Science</a>.</p>
     <p class="muted">A random key in this browser connects you to your scores. Clearing site data loses access. We store responses, timings, input type, screen size category, visits, referral source and approximate region. Profile sharing is optional.</p>`);
 }
 const expired=()=>state.game&&!state.game.result&&Date.now()+delta-state.game.start>duration(state.game.exercise)+600000;
@@ -69,7 +69,7 @@ function catalog(){
   const group=(heading,keys)=>`<h2 class="groupTitle">${heading}</h2><div class="list">${keys.map(id=>`<button class="entry" data-id="${id}" data-action="info">
       ${icon(id)}<div><h3>${library[id].title}</h3><span>${library[id].domain}</span></div>
       <small>${timeLabel(id)}</small>${arrow}</button>`).join('')}</div>`;
-  main.innerHTML=`<section class="page"><h1>Practice</h1><p>${pilot?'Beta test · Form '+pilot+'. Repeat this form only when instructed.':'Play as often as you like.'} Practice rounds stay out of your daily profile.</p>
+  main.innerHTML=`<section class="page"><h1>Practice</h1><p>${pilot?'Beta test · Form '+pilot+'. Repeat this form only when instructed.':'Play as often as you like.'} During beta, eligible practice rounds update your private chart. Only daily scores appear in comparison links.</p>
     ${group('All exercises',ids)}</section>`;
 }
 const comparisonRules={
@@ -85,7 +85,7 @@ function science(selected){
   const list=keys.includes(selected)?[selected,...keys.filter(id=>id!==selected)]:keys;
   main.innerHTML=`<section class="page"><h1>The science</h1>
     <p>These games adapt tasks used in cognitive research. The papers describe the original experiments and related studies. These short web versions haven’t been clinically validated.</p>
-    <p>Beta rules exclude interrupted rounds from profiles. The app also checks response counts, timing and motion quality. You can still see your result. Practice never affects comparisons.</p>
+    <p>Beta rules exclude interrupted rounds from profiles. The app also checks response counts, timing and motion quality. You can still see your result. Practice counts toward your private beta chart. Comparisons use daily scores only.</p>
     <p>Repeated play, language, screen size and distractions can change your score. Compare the same exercise over time on the same device.</p>
     <div class="list">${list.map(id=>{
       const x=library[id];
@@ -134,11 +134,12 @@ function result(game){
     ${(r.notes??[]).slice(0,3).map(n=>`<p>${n}</p>`).join('')}
     ${r.notes?.length>3?`<details><summary>Trial details</summary>${r.notes.slice(3).map(n=>`<p>${n}</p>`).join('')}</details>`:''}
     ${(r.review??[]).map(n=>`<p class="muted">${n}</p>`).join('')}
-    ${r.reason&&r.valid? `<p class="muted">Excluded from comparisons. ${r.reason}</p>`:''}
+    ${r.reason&&r.valid? `<p class="muted">Excluded from your chart and comparisons. ${r.reason}</p>`:''}
     ${id==='pictures'&&r.ignored?`<p class="muted">${r.ignored} taps outside the scoring window</p>`:''}
     ${id==='rotation'?rotationBreakdown(r):''}
     ${r.valid&&['words','rotation'].includes(id)?`<div class="flags">${r.flags.map(f=>`<i class="${f?'hit':''}"></i>`).join('')}</div>`:''}
     <p class="muted">${x.score}</p>${best}
+    ${!daily&&r.eligible?'<a class="plain" href="#profile">View updated profile →</a>':''}
     <div class="actions">${daily&&r.eligible?button(id,'share','Share result'):button(id,'practice','Practice again')}
       <button class="plain" data-action="back">${daily?'My profile':'All exercises'}</button></div>
     </section>`;
@@ -219,10 +220,14 @@ async function start(mode,exercise,ready=false){
     active=(drills[data.game.exercise]?runTrials:play)(data,game=>{
       if(screen!==current)return;
       clear();
+      if(game.result.eligible&&state.rounds){
+        state.rounds.push({day:game.day,exercise:game.exercise,version:game.version,score:game.result.score,mode});
+        if(state.rounds.length>365)state.rounds.shift();
+      }
       if(mode==='daily'){
         state.game=game;
         if(game.result.eligible&&!state.records.some(r=>r.day===game.day))
-          state.records.unshift({exercise:game.exercise,day:game.day,version:game.version,score:game.result.score,elapsed:game.result.elapsed,attempted:game.result.attempted,rank:null});
+          state.records.unshift({exercise:game.exercise,day:game.day,version:game.version,score:game.result.score,elapsed:game.result.elapsed,attempted:game.result.attempted});
       }
       result(game);
     },render);

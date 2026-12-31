@@ -110,27 +110,28 @@ test('D1 records one daily, separate practice, attributed visits and revocable s
   await call('finish',{id:p.game.id,answers:[{i:0,v:0,t:450,onset:0}]});
   const {records}=await call('home');
   assert.equal(records.length,1);
-  assert.equal(records[0].rank,null);
+  assert.equal('rank' in records[0],false);
   assert.equal(await db.prepare('SELECT COUNT(*) FROM games WHERE completed_at IS NOT NULL').first('COUNT(*)'),3);
   const first=await call('share');
   assert.deepEqual((await call('compare',first,other)).records,records);
-  assert.deepEqual(Object.keys(records[0]).sort(),['attempted','day','elapsed','exercise','rank','score','version']);
+  assert.deepEqual(Object.keys(records[0]).sort(),['attempted','day','elapsed','exercise','score','version']);
   const second=await call('share');
   assert.notEqual(second.key,first.key);
   assert.equal((await send('compare',first,other)).status,404);
   await call('revoke');
   assert.equal((await send('compare',second,other)).status,404);
 
-  // The player is fastest among ten eligible browsers. Exclude a faster
-  // interrupted result and a score from the previous protocol.
+  // Even a settled edition with ten other players has no relative ranking.
   for(let i=0;i<12;i++){
     const visitor=i===0?stats.visitor_id:crypto.randomUUID();
     await db.prepare('INSERT OR IGNORE INTO visitors(id) VALUES(?)').bind(visitor).run();
     await db.prepare("INSERT INTO games(id,visitor_id,day,exercise,mode,version,start_ms,score,accuracy,interrupted) VALUES(?,?,'2020-01-01','symbols','daily',?,0,?,100,?)")
       .bind(crypto.randomUUID(),visitor,i===11?1:2,i>=10?300:400+i*10,i===10?1:0).run();
   }
-  const ranked=(await call('home')).records.find(r=>r.day==='2020-01-01');
-  assert.equal(ranked.rank,95);
+  const prior=(await call('home')).records.find(r=>r.day==='2020-01-01');
+  assert.equal(prior.score,400);
+  assert.equal('rank' in prior,false);
+  assert.equal('players' in prior,false);
   await elapse(c.game.id,duration(exercise));
   const interrupted=await call('finish',{...body,id:c.game.id,interrupted:true},other);
   assert.ok(!interrupted.game.result.eligible);
@@ -166,8 +167,21 @@ test('daily typed forms and practice share one score, experimental forms stay ou
     assert.equal(finished.result.score,48);
     assert.equal(finished.result.input,'keyboard');
     assert.equal(finished.result.eligible,true);
-    assert.equal((await call('home',{})).records.length,1);
+    const home=await call('home',{});
+    assert.equal(home.records.length,1);
+    assert.equal(home.rounds.length,mode==='daily'?1:2);
+    assert(home.rounds.every(r=>r.score===48));
   }
+  const {game:again}=await call('start',{mode:'practice',exercise,day},now+55000);
+  const another=again.items.map((x,i)=>({i,onset:i*1000,t:i*1000+500,v:calculate(x.op,x)+(i%2)}));
+  await call('finish',{id:again.id,answers:another},now+109000);
+  const privateHome=await call('home',{});
+  assert.deepEqual(privateHome.rounds.filter(r=>r.mode==='practice').map(r=>r.score),[48,24]);
+  const {key}=await call('share',{});
+  const snapshot=await call('compare',{key});
+  assert.deepEqual(snapshot.records,privateHome.records);
+  assert.equal(snapshot.records.length,1);
+  assert.equal(snapshot.rounds,undefined);
   const redrawDay='2027-01-03',redrawTime=Date.parse(redrawDay)+3600000;
   const {game:round}=await call('start',{mode:'daily',day:redrawDay},redrawTime);
   assert.equal(round.exercise,'redraw');
