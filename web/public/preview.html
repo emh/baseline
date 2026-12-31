@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Baseline · Share study</title>
+<meta name="robots" content="noindex"><title>Baseline · Design study</title>
 <link rel="stylesheet" href="./style.css">
 <style>
 body{padding:28px 0 60px}
@@ -30,13 +30,49 @@ article p{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font
 #visual svg{overflow:visible}
 a{font-size:15px}
 @media(max-width:750px){.lab{display:block;padding:15px}#visual{position:static}.lab label{font-size:13px}}
-</style></head>
-<body><header class="wrap"><span class="brand"><img src="mark.svg" alt="">Baseline</span><span class="mono">Design study · Sample data</span><a href="#lab">Try the radar ↓</a></header>
+</style><link rel="stylesheet" href="progress.css"></head>
+<body><header class="wrap"><span class="brand"><img src="mark.svg" alt="">Baseline</span><span class="mono">Design study · Sample data</span><a href="#lab">Scoring</a><a href="#progress">Progress</a><a href="#report">Report card</a></header>
 <main class="wrap"><section><div class="mono">01 / Share formats</div><h1>Sixteen days of Baseline</h1>
 <p>Same header, one score and a link to play. Compare the story of each round with a compact progress bar. These are invented results. Nothing here changes your profile.</p>
 <div class="tools"><button id="events" aria-pressed="true">A · Round by round</button><button id="strip" aria-pressed="false">B · Target bar</button></div>
 <div id="cards"></div></section>
 <section id="lab"><div class="mono">02 / Profile</div><h1>One scale, seven areas</h1>
 <p>Change any raw score to explore the chart. Each game has one sample round. Your beta profile averages up to four. The proposed targets are adjustable design choices.</p>
-<div class="lab"><div id="visual"><div id="plot"></div><div class="presets"><button data-level="-1">Example</button><button data-level="1">All 50</button><button data-level="2">All 75</button><button data-level="3">All 100</button></div><p>Each area averages the games you’ve played. The two paths share one vote. Compare the shape with the dashed 75 ring to see where you’ve reached the strong target.</p></div><div id="controls"></div></div></section></main>
-<script type="module" src="preview.mjs"></script></body></html>
+<div class="lab"><div id="visual"><div id="plot"></div><div class="presets"><button data-level="-1">Example</button><button data-level="1">All 50</button><button data-level="2">All 75</button><button data-level="3">All 100</button></div><p>Each area averages the games you’ve played. The two paths share one vote. Compare the shape with the dashed 75 ring to see where you’ve reached the strong target.</p></div><div id="controls"></div></div></section><section id="progress">
+<div class="mono">03 / Progress · Fictional history</div>
+<h1>How far have I come?</h1>
+<p>Follow one fictional player through March 31, 2027. The first two rounds of each game set the starting baseline. Each update uses the same rolling scores as the beta profile.</p>
+<div class="tools" id="compareDates" aria-label="Compare with">
+<button data-since="start">Starting baseline</button><button data-since="week">Last week</button><button data-since="month">Last month</button>
+<label>From <input type="date" id="since"></label></div>
+<div class="historyPanel">
+<div class="historyRadar"><div id="overlay"></div>
+<div class="historyKey"><span id="then"></span><span id="now"></span></div>
+<div class="scrub"><button id="playback" aria-label="Play progress">▶</button><input type="range" id="progressDay" aria-label="End date"><output id="dayValue"></output></div>
+</div>
+<div class="miniTrends"><div class="measure"><span>Area</span><span>Trend</span><span>Score</span><span>Change</span></div>
+<div id="minis"></div>
+<p>Open an area to see individual game scores. Changes are in profile points.</p></div>
+</div>
+<div id="trends">
+<div class="mono">04 / Compare trends</div>
+<h1>What changed together?</h1>
+<p>Choose areas to compare over the same dates. Dots mark days played in that area. Flat lines between dots carry the last score forward.</p>
+<div class="plotBox"><div class="tools" id="series"></div><div id="lineChart"></div>
+<div class="scrub"><output id="inspectDate"></output><input type="range" id="inspect" aria-label="Inspect daily scores"></div>
+<div id="readings"></div></div>
+</div>
+</section>
+<section id="report">
+<div class="mono">05 / Monthly report · Sample data</div>
+<h1>March in review</h1>
+<div class="reportGrid">
+<div class="reportPaper">
+<div class="reportHead"><span class="brand"><img src="mark.svg" alt="">Baseline</span><span class="mono">March 2027</span></div>
+<div id="reportBody"></div></div>
+<div class="textCard"><div class="cardtop"><h2>Share preview</h2><button id="copyReport">Copy text</button></div>
+<div class="message" id="reportText"></div>
+<p>February 28 to March 31, regardless of the chart dates above. The three largest gains use area scores. Most improved uses the largest change in a game’s rolling score.</p>
+</div></div>
+</section></main>
+<script type="module" src="preview.mjs"></script><script type="module" src="progress.mjs"></script></body></html>

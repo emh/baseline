@@ -1,0 +1,76 @@
+#progress,#trends,#report{scroll-margin-top:16px;margin-top:48px;padding-top:32px;border-top:1px solid var(--line)}
+#compareDates label{font-size:14px;margin-left:auto}
+#since{border:1px solid var(--line);background:white;padding:8px 12px;border-radius:10px;font:14px var(--mono)}
+.historyPanel,.plotBox,.reportPaper,.textCard{background:white;border:1px solid var(--line);border-radius:22px;padding:clamp(16px,3vw,34px);font-variant-numeric:tabular-nums}
+.historyPanel,.reportGrid{display:grid;grid-template-columns:1fr 1.14fr;align-items:center;gap:32px}
+#previous path{stroke-dasharray:6 4}
+#previous polygon{opacity:.06}
+#previous circle{fill:white;stroke:#656561}
+.historyKey,.reportHead,.rise,#readings{display:flex;align-items:center;gap:16px}
+.historyKey{justify-content:center;font-size:15px;margin:12px 0}
+.historyKey span:before{content:'';width:24px;border-top:3px dashed #656561;display:inline-block;vertical-align:middle;margin-right:7px}
+.historyKey #now:before{border-top:3px solid var(--hot)}
+.historyRadar,.miniTrends,.reportPaper,.textCard{min-width:0}
+.measure{display:grid;grid-template-columns:1.12fr 1fr .38fr .52fr;align-items:center;gap:10px;font-size:15px}
+div.measure{font:11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.measure>*:nth-child(n+3){text-align:right}
+.measure>*:nth-child(2){text-align:center}
+summary.measure{cursor:pointer;min-height:58px;font-weight:550;border-bottom:1px solid #ebe9e1}
+summary.measure span:before{content:'›';display:inline-block;margin-right:6px;color:var(--muted)}
+details[open] summary.measure span:before{transform:rotate(90deg)}
+summary.measure::-webkit-details-marker{display:none}
+.measure svg{height:52px}
+.measure strong,.rise strong{font-family:var(--mono)}
+.drilldown{padding:12px 14px;background:var(--paper);border-radius:8px;font-size:14px}
+.drilldown div{display:grid;grid-template-columns:1fr auto;padding:6px 0;column-gap:6px}
+.drilldown small{grid-column:1/-1;color:var(--muted)}
+.miniTrends p,.textCard p{margin-top:16px;font-size:14px}
+.plotBox,.reportGrid{margin-top:22px}
+#series{margin-top:0}
+#series button{font-size:13px;padding:7px 12px}
+#series button[aria-pressed=true]{background:var(--tone);border-color:var(--tone)}
+#series button[data-name]:before{content:'+';margin-right:5px}
+#series button[aria-pressed=true]:before{content:'✓'}
+#lineChart{font-size:15px;cursor:crosshair}
+.plotBox .scrub{width:100%}
+#readings{flex-wrap:wrap;gap:8px 20px;font-size:14px}
+#readings span{border-left:3px solid var(--tone);padding-left:8px}
+.reportGrid{align-items:stretch;grid-template-columns:1fr 1fr;gap:20px}
+.reportPaper{background:var(--ink);color:white}
+.reportPaper .mono,.reportPaper p{color:#cbc8bd}
+.reportHead{justify-content:space-between;flex-wrap:wrap}
+.reportHead img{filter:brightness(0) invert()}
+.bigStat{font-size:22px;font-weight:600;letter-spacing:-.04em;margin-top:24px}
+.bigStat b{font-size:74px;color:#ff895c;line-height:1;letter-spacing:-.08em}
+.monthDots{display:flex;gap:3px;margin:16px 0 30px}
+.monthDots i{flex:1;height:22px;border-radius:3px;background:#53534d}
+.monthDots .played{background:#ff895c}
+.rise{padding:9px 0;border-bottom:1px solid #43433c}
+.rise span{margin-left:auto;color:#ddd}
+.rise strong{color:#ff986f;width:3em;text-align:right}
+.rise+.mono{margin-top:26px}
+.reportPaper h2{margin:6px 0}
+.textCard .message{line-height:1.65}
+.textCard p{border-top:1px solid var(--line);padding-top:16px}
+.textCard button{background:var(--hot);font-weight:600}
+@media(max-width:850px){
+.historyPanel,.reportGrid{grid-template-columns:minmax(0,1fr);gap:16px}
+.historyRadar{max-width:460px;width:100%;margin:auto}
+#compareDates label{margin:0}
+.measure{font-size:14px;grid-template-columns:1.15fr 1fr 40px 54px;gap:6px}
+div.measure{font-size:10px}
+.plotBox{padding:14px}
+#series{gap:6px}
+#series button{padding:7px 10px}
+#trends h1,#progress h1{line-height:1}
+}
+@media(max-width:450px){
+header.wrap{gap:12px}
+header.wrap .mono{font-size:10px}
+#compareDates button{font-size:13px;padding:8px 10px}
+#overlay svg{overflow:visible}
+.measure{font-size:13px;grid-template-columns:1.3fr 1fr 34px 47px}
+.rise{gap:6px;font-size:14px}
+.reportHead .brand{font-size:24px}
+.textCard h2{font-size:21px}
+}
